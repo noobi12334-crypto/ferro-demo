@@ -1,0 +1,151 @@
+# FerroGestión (prototipo 2)
+
+Sistema de administración ferroviaria de carga, construido con código propio a partir de los requisitos de los
+documentos de referencia. **Todos los datos de demostración son ficticios.**
+
+## Cómo arrancarlo
+
+Requiere Python 3.9 o posterior. **No hay que instalar paquetes.**
+
+**En Mac:** doble clic en `Abrir FerroGestion.command`. Se abre una ventana de Terminal y el navegador.
+
+- Si la Mac no tiene Python, aparece el instalador de Apple: presiona «Instalar» y vuelve a abrir el archivo.
+- Si macOS dice que no puede verificar el archivo: en Ajustes del Sistema → Privacidad y seguridad, elige
+  «Abrir de todos modos».
+
+**En Windows o Linux:** `python3 iniciar.py --abrir` (en Windows suele ser `python`).
+
+La dirección es http://127.0.0.1:8000 y, con el arranque normal, solo responde en este equipo. Para cerrar el programa, cierra la Terminal.
+
+## Control de personal
+
+Catálogo de personal, habilitaciones con vencimiento, descansos y asignación de tripulaciones a trenes en
+formación o anticipados. No permite asignar a quien esté en descanso, sin habilitación vigente o ya en otro tren.
+No calcula jornadas ni descansos mínimos, y no incluye asistencia ni nómina. Solo lo ven el Jefe de Patio y el
+Administrador. Las personas de demostración son ficticias; antes de capturar datos reales hay que definir con el
+área jurídica el aviso de privacidad y el resguardo de la base.
+
+## Ayuda dentro del programa
+
+- **Inicio:** tarjetas con las tareas más comunes, según el puesto, y el estado del patio.
+- **Recorrido y consejos:** un recorrido la primera vez, y una ventana de consejos por sección (botón «Consejos»).
+  La apertura automática se puede desactivar en la misma ventana.
+- **Asistente (botón «¿Dudas?»):** responde cómo hacer algo, qué significa una palabra, dónde está un carro y
+  cuántos hay. No es IA generativa: busca en `app/ayuda_textos.py`, no envía nada fuera del equipo, no cambia datos
+  ni autoriza movimientos, y si no sabe lo dice. Puede no entender algunas formas de preguntar.
+- **Letra grande** y **modo oscuro**.
+
+Los textos de ayuda se escribieron a partir de lo que hace este programa; conviene que los revise el personal
+de operación antes de usarlos para capacitar.
+
+## Usarlo desde un teléfono Android
+
+1. En la Mac, doble clic en `Abrir para telefono.command` (si FerroGestión ya está abierto, cierra antes esa ventana).
+   Si macOS pregunta si Python puede aceptar conexiones entrantes, elige «Permitir».
+2. En la Mac, entra con el usuario que usará el teléfono y cambia su contraseña (botón «Contraseña»).
+   Desde otro equipo no se acepta la contraseña inicial.
+3. En el teléfono, conectado al mismo Wi-Fi, abre en Chrome la dirección que muestra la Terminal.
+4. Menú ⋮ → «Agregar a la pantalla principal».
+
+La conexión no va cifrada: úsalo solo en una red privada y con datos de prueba. En una red institucional se
+necesita autorización del área de informática. La carpeta `android` tiene el código de la app (sin compilar);
+ver `android/LEEME.txt`.
+
+Cada carpeta del programa tiene sus propios datos (`ferro2.db`). Para conservar lo capturado en una carpeta
+anterior, copia ese archivo a la nueva antes de abrirla.
+
+| Usuario | Puesto | Contraseña inicial |
+|---|---|---|
+| admin | Administrador | FerroDemo-2026 |
+| patio | Jefe de Patio | FerroDemo-2026 |
+| mesa | Mesa de Carros | FerroDemo-2026 |
+| edi | Operador EDI | FerroDemo-2026 |
+| comercial | Comercial | FerroDemo-2026 |
+| rampa | Rampa intermodal | FerroDemo-2026 |
+| consulta | Solo consulta | FerroDemo-2026 |
+
+Esa contraseña es solo para la demostración. Antes de cualquier uso con datos reales, cámbiala y desactiva los
+usuarios que no se usen. La base se guarda en `ferro2.db`; al borrarla se vuelven a crear los datos de demostración.
+
+## Módulos
+
+| Módulo | Qué hace |
+|---|---|
+| Patio | Vista gráfica por estación, inventario, movimientos simulado → programado → confirmado, mal orden, carga, descarga, liberación |
+| Trenes e intercambio | Consists anticipados, recibo y entrega en intercambio, formación de trenes dejando fuera lo retenido |
+| Guías y eBOL | Captura, patrones repetitivos, creación múltiple, verificación antes de emitir, aviso de doble facturación |
+| Pedidos de carros | Pedidos, asignación de vacíos sanos, completar y cancelar |
+| Retenciones | Colas por tipo; las de seguridad solo las libera quien puede confirmar en campo |
+| Intermodal | Entrada y salida por puerta, inventario en tierra, rampa, desrampa, cola de documentación |
+| Centro EDI | Validación X12, 417 y 418 contra las guías CN 8030, errores explicados, duplicados, 997, generación de 417 y 418 |
+| Automatización | Tablas de reglas ordenadas (gana la primera que coincide) con prueba sin cambios |
+| Demoras y cargos | Demora directa por colocación y liberación, cargos incidentales, relación preliminar |
+| Tarifas | Expedientes con vigencia, revisiones, control de traslapes y consulta |
+| Reportes | Informe matutino, lista de maniobras, ocupación, permanencia, intercambios, mal orden, peligrosos, tráfico |
+| Catálogos | Alta, cambio, baja e importación CSV de estaciones, vías, clientes, STCC, ferrocarriles y demás |
+| Utilerías | Correcciones y depuraciones con motivo obligatorio y vista previa en las masivas |
+| Seguridad | Usuarios, puestos, contraseñas y bitácora encadenada |
+
+Toda tabla se puede buscar, imprimir y exportar a CSV para Excel.
+
+## Cargar datos reales
+
+- **Catálogos:** en cada pestaña de Catálogos usa «Importar CSV». El primer renglón lleva los nombres de columna.
+  Orden sugerido: estaciones, clientes, vías, ferrocarriles, mercancías. Si un renglón falla, no se importa nada.
+- **Códigos de condición de envío:** desde tu copia del directorio:
+  `python3 herramientas/importar_condiciones.py directorio.docx`
+
+## Qué se tomó de cada documento
+
+| Documento | Incorporado | Pendiente |
+|---|---|---|
+| Customer Service | Guías, patrones, colas de retención, pedidos de carros | Rastreo de flota y bajo demanda, detalle de peligrosos, multicarro |
+| System Maintenance | Catálogos, vías, puestos, colas, reglas de demora | Perfil completo del ferrocarril, correo, grupos, sincronización de kilómetros |
+| Advanced Automation | Tablas de reglas por orden, entrante, intercambio, movimiento, distribución | Lectores AEI, 419/420, auto-movimientos y horarios, itinerarios |
+| Reporting | Inventario, maniobras, matutino, estación, intercambios, permanencia | Toneladas-km, car hire, formatos de extracción por ferrocarril, envío programado |
+| Utilities & EDI | Correcciones, depuraciones, registro de borrados, reproceso, acuses | Reenvío automático y reportes 824 |
+| eBOL | Captura, patrones, verificación, incompletos | Envío 404 y portal para clientes |
+| Intermodal | Inventario en tierra, rampa, colas de documentación | Transbordo entre plataformas, avisos, certificado de intercambio |
+| Glossary | Términos usados en pantallas y reglas | — |
+| Guías EDI 417 y 418 | Validación y generación | Certificación con cada socio |
+| REN (usuario y certificación) | Expedientes de tarifa con estados y revisiones | Distribución EDI 460 y certificación Railinc |
+| Shipment Conditions | Importador y uso en tarifas | Lógica de grupos y restricciones complejas |
+
+De los cuatro manuales grandes (Customer Service, System Maintenance, Advanced Automation y Reporting) se revisaron
+el índice y las secciones principales, no las páginas completas. Conviene que un usuario de RC2 recorra cada módulo y
+anote lo que falte.
+
+## Diferencias encontradas en las guías EDI
+
+Confírmalas con el socio antes de certificar:
+
+- El ejemplo 417 declara `SE*31` y contiene 27 segmentos. El 418 declara `SE*40` y contiene 36.
+- El ejemplo 418 trae una fecha de 9 dígitos (`202308620`).
+- La tabla 417 pide FSAC de 1 a 5 caracteres y su ejemplo usa 6.
+- El ejemplo completo 417 lleva un separador de más antes del tipo de carro (queda en N725 en vez de N724).
+- La guía 418 solo documenta el estado de equipo `W` (vacío con flete). El programa usa `L` y `E` para cargado y
+  vacío y lo marca como aviso.
+
+## Límites importantes
+
+- **No transmite nada.** Los EDI salientes son archivos de prueba (ISA15 = T). No hay conexión VAN, FTP ni AS2.
+- No genera 404, 410, 424, 426 ni 824: faltan sus guías de implementación.
+- No incluye car hire ni TRAIN II, factura fiscal, lectores AEI ni asistente de IA.
+- No sustituye señalización, enclavamientos ni las autorizaciones de circulación y maniobra.
+- Es un prototipo: usa SQLite y un solo servidor. Faltan PostgreSQL, HTTPS, doble factor, respaldos y una revisión
+  de seguridad antes de producción. El diseño objetivo sigue siendo React, FastAPI y PostgreSQL/PostGIS.
+
+## Antes de usarlo institucionalmente
+
+Los manuales TMS traen derechos reservados de GE Transportation y condiciones de licencia y confidencialidad; el
+directorio de condiciones y la documentación REN son de Railinc, y las guías 417/418 son de CN. Este programa tiene
+código, pantallas y textos propios y no copia sus manuales, pero el área jurídica debe confirmar que pueden usarse
+como referencia para construir un sustituto.
+
+## Pruebas
+
+Solo para desarrollo (necesitan pytest):
+
+```
+python3 -m pytest
+```

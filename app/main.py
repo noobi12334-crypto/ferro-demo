@@ -1,0 +1,256 @@
+"""Servidor local: API y archivos de la interfaz. Usa solo la biblioteca estándar de Python."""
+import csv, io, ipaddress, json, logging, os, secrets, sqlite3, time
+from http.cookies import SimpleCookie
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import parse_qs, unquote, urlsplit
+
+from . import VERSION, db, nucleo
+from . import patio, comercial, intermodal, edi, reglas, catalogos, utilerias, seguridad, reportes, personal   # registran vistas y acciones
+from . import asistente
+from .nucleo import ReglaError, ACCIONES, VISTAS, FUENTES, MODULOS, puede, exigir
+
+WEB = Path(__file__).resolve().parent.parent / "web"
+ESTATICOS = {"/": ("index.html", "text/html"), "/index.html": ("index.html", "text/html"),
+             "/app.js": ("app.js", "text/javascript"), "/ayuda.js": ("ayuda.js", "text/javascript"), "/estilos.css": ("estilos.css", "text/css"),
+             "/manifest.json": ("manifest.json", "application/manifest+json"),
+             "/icono-192.png": ("icono-192.png", "image/png"), "/icono-512.png": ("icono-512.png", "image/png")}
+MAXIMO = 1_500_000
+
+class Respuesta:
+    def __init__(self, cuerpo, estado=200, tipo="application/json; charset=utf-8", cabeceras=()):
+        if not isinstance(cuerpo, (bytes, str)):
+            cuerpo = json.dumps(cuerpo, ensure_ascii=False, default=str)
+        self.cuerpo = cuerpo.encode("utf-8") if isinstance(cuerpo, str) else cuerpo
+        self.estado, self.tipo, self.cabeceras = estado, tipo, list(cabeceras)
+
+def _campo(con, c):
+    op = c["opciones"]
+    if isinstance(op, str):
+        op = FUENTES[op](con)
+    return {**c, "opciones": [list(o) for o in op] if op is not None else None}
+
+class Aplicacion:
+    def __init__(self, ruta_db=None, clave_demo=None):
+        self.ruta_db, self.sesiones, self.intentos = ruta_db, {}, {}
+        clave = clave_demo or os.environ.get("FERRO_CLAVE_DEMO") or secrets.token_urlsafe(9)
+        self.clave_inicial = clave
+        con = db.conectar(ruta_db)
+        if db.inicializar(con, clave):
+            print(f"\nUsuarios demo: {', '.join(n for n, _ in db.USUARIOS_DEMO)}\nContraseña inicial: {clave}\n")
+        con.close()
+
+    # ------------------------------------------------------------ rutas
+    def entrar(self, con, _u, b, pet):
+        nombre = str(b.get("usuario", ""))[:40].lower()
+        fallos = [t for t in self.intentos.get(nombre, []) if t > time.time() - 300]
+        if len(fallos) >= 5:
+            raise ReglaError("Demasiados intentos; espera 5 minutos.", 429)
+        r = con.execute("SELECT * FROM usuario WHERE nombre=? AND activo=1", (nombre,)).fetchone()
+        if not r or not secrets.compare_digest(db.hash_clave(str(b.get("clave", "")), r["sal"]), r["hash"]):
+            self.intentos[nombre] = fallos + [time.time()]
+            with nucleo.transaccion(con):
+                nucleo.registrar(con, nombre, "acceso_rechazado", {})
+            raise ReglaError("Usuario o contraseña incorrectos.", 401)
+        self.intentos.pop(nombre, None)
+        if pet["remoto"] and str(b.get("clave", "")) == self.clave_inicial:     # la contraseña demo es conocida
+            raise ReglaError("Desde otro equipo no se permite la contraseña inicial. "
+                             "Cámbiala primero en la computadora (botón Contraseña).", 403)
+        token = secrets.token_urlsafe(32)
+        self.sesiones[token] = {"nombre": r["nombre"], "expira": time.time() + 8 * 3600}
+        with nucleo.transaccion(con):
+            nucleo.registrar(con, nombre, "acceso", {})
+        cookie = f"sesion={token}; HttpOnly; SameSite=Strict; Max-Age={8 * 3600}; Path=/"
+        return Respuesta({"nombre": r["nombre"], "rol": r["rol"]}, cabeceras=[("Set-Cookie", cookie)])
+
+    def salir(self, con, u, b, pet):
+        self.sesiones.pop(pet["token"], None)
+        return {"ok": True}
+
+    def menu(self, con, u, b, pet):
+        mods = []
+        for mid, titulo in MODULOS:
+            vistas = [{"id": k, "titulo": v["titulo"], "filtros": [_campo(con, c) for c in v["filtros"]], "nota": v["nota"],
+                       "fila": [f for f in v["fila"] if f[0] == "ver_edi" or puede(u, ACCIONES[f[0]]["permiso"])]}
+                      for k, v in VISTAS.items() if v["modulo"] == mid and puede(u, v["permiso"])]
+            accs = [{"id": k, "titulo": a["titulo"], "vista": k.split(".", 1)[1]} for k, a in ACCIONES.items()
+                    if a["modulo"] == mid and not a["oculta"] and puede(u, a["permiso"])]
+            if vistas or accs:
+                mods.append({"id": mid, "titulo": titulo, "vistas": vistas, "acciones": accs})
+        return {"usuario": u["nombre"], "rol": nucleo.ROLES.get(u["rol"], u["rol"]), "modulos": mods,
+                "ferrocarril": nucleo.parametro(con, "ferrocarril_nombre")}
+
+    def formulario(self, con, u, b, pet):
+        a = ACCIONES.get(pet["param"])
+        if not a:
+            raise ReglaError("Operación desconocida.", 404)
+        exigir(u, a["permiso"])
+        return {"titulo": a["titulo"], "nota": a["nota"], "campos": [_campo(con, c) for c in a["campos"]]}
+
+    def ver(self, con, u, b, pet):
+        v = VISTAS.get(pet["param"])
+        if not v:
+            raise ReglaError("Vista desconocida.", 404)
+        exigir(u, v["permiso"])
+        campos = [{**c, "req": False} for c in v["filtros"]]
+        limpios = nucleo.limpiar(campos, {c["nombre"]: pet["consulta"].get(c["nombre"]) for c in campos})
+        r = v["fn"](con, {k: val for k, val in limpios.items() if val not in (None, "")})
+        if isinstance(r, list):
+            r = {"filas": r}
+        if pet["consulta"].get("formato") != "csv":
+            return r
+        columnas = [k for k in (r["filas"][0] if r["filas"] else {}) if not k.startswith("_")]
+        salida = io.StringIO()
+        w = csv.writer(salida)
+        w.writerow(columnas)
+        for f in r["filas"]:          # evita que Excel ejecute texto como fórmula
+            w.writerow(["'" + x if isinstance(x, str) and x[:1] in "=+-@" else x for x in (f.get(k) for k in columnas)])
+        nombre = pet["param"].replace(".", "_")
+        return Respuesta("﻿" + salida.getvalue(), tipo="text/csv; charset=utf-8",
+                         cabeceras=[("Content-Disposition", f'attachment; filename="{nombre}.csv"')])
+
+    def hacer(self, con, u, b, pet):
+        return nucleo.ejecutar(con, u, pet["param"], b)
+
+    def patio_grafico(self, con, u, b, pet):
+        e = pet["consulta"].get("estacion")
+        return patio.patio_grafico(con, int(e) if e else None)
+
+    def ayuda(self, con, u, b, pet):
+        return asistente.contenido(u)
+
+    def preguntar(self, con, u, b, pet):
+        return asistente.responder(con, u, b.get("pregunta"), b.get("pantalla", ""))
+
+    def mensaje(self, con, u, b, pet):
+        exigir(u, "edi")
+        return edi.detalle(con, int(pet["param"]))
+
+    def resolver(self, metodo, ruta):
+        fijas = {("POST", "/api/entrar"): (self.entrar, True), ("POST", "/api/salir"): (self.salir, False),
+                 ("GET", "/api/menu"): (self.menu, False), ("GET", "/api/patio"): (self.patio_grafico, False),
+                 ("GET", "/api/ayuda"): (self.ayuda, False), ("POST", "/api/asistente"): (self.preguntar, False)}
+        if (metodo, ruta) in fijas:
+            return (*fijas[(metodo, ruta)], "")
+        for m, prefijo, fn in (("GET", "/api/formulario/", self.formulario), ("GET", "/api/vista/", self.ver),
+                               ("POST", "/api/accion/", self.hacer), ("GET", "/api/edi/", self.mensaje)):
+            if metodo == m and ruta.startswith(prefijo) and len(ruta) > len(prefijo):
+                return fn, False, ruta[len(prefijo):]
+        return None
+
+    def atender(self, metodo, url, cabeceras, leer, remoto=False):
+        """Devuelve una Respuesta. «leer(n)» lee n bytes del cuerpo."""
+        partes = urlsplit(url)
+        ruta = unquote(partes.path)
+        if metodo == "GET" and ruta in ESTATICOS:
+            archivo, tipo = ESTATICOS[ruta]
+            if not tipo.startswith("image/"):
+                tipo += "; charset=utf-8"
+            return Respuesta((WEB / archivo).read_bytes(), tipo=tipo)
+        destino = self.resolver(metodo, ruta)
+        if not destino:
+            return Respuesta({"error": "No existe."}, 404)
+        funcion, publico, param = destino
+        cuerpo = {}
+        if metodo == "POST":
+            if not (cabeceras.get("Content-Type") or "").startswith("application/json"):
+                return Respuesta({"error": "Se requiere JSON."}, 415)
+            try:
+                largo = int(cabeceras.get("Content-Length") or 0)
+            except ValueError:
+                return Respuesta({"error": "Solicitud inválida."}, 400)
+            if not 0 <= largo <= MAXIMO:
+                return Respuesta({"error": "Solicitud demasiado grande."}, 413)
+            try:
+                cuerpo = json.loads(leer(largo) or b"{}")
+                assert isinstance(cuerpo, dict)
+            except Exception:
+                return Respuesta({"error": "JSON inválido."}, 400)
+        galleta = SimpleCookie()
+        try:
+            galleta.load(cabeceras.get("Cookie") or "")
+        except Exception:
+            pass
+        token = galleta["sesion"].value if "sesion" in galleta else None
+        sesion = self.sesiones.get(token)
+        if sesion and sesion["expira"] < time.time():
+            self.sesiones.pop(token, None); sesion = None
+        pet = {"param": param, "token": token, "remoto": remoto, "consulta": {k: v[0] for k, v in parse_qs(partes.query).items()}}
+        con = None
+        try:
+            con = db.conectar(self.ruta_db)
+            usuario = None
+            if sesion:      # el puesto y la baja se revisan en cada petición
+                r = con.execute("SELECT nombre, rol FROM usuario WHERE nombre=? AND activo=1", (sesion["nombre"],)).fetchone()
+                usuario = dict(r) if r else None
+            if not publico and not usuario:
+                return Respuesta({"error": "Inicia sesión."}, 401)
+            r = funcion(con, usuario, cuerpo, pet)
+            return r if isinstance(r, Respuesta) else Respuesta(r)
+        except ReglaError as e:
+            return Respuesta({"error": str(e)}, e.codigo)
+        except sqlite3.OperationalError as e:
+            if "locked" in str(e) or "busy" in str(e):
+                return Respuesta({"error": "La base está ocupada; intenta de nuevo."}, 503)
+            logging.getLogger("ferro").exception("Error de base de datos")
+            return Respuesta({"error": "Error interno; quedó registrado en la consola."}, 500)
+        except (KeyError, TypeError, ValueError, OverflowError, AttributeError, IndexError, sqlite3.Error):
+            logging.getLogger("ferro").warning("Solicitud inválida en %s", ruta, exc_info=True)
+            return Respuesta({"error": "Datos incompletos o inválidos."}, 400)
+        finally:
+            if con:
+                con.close()
+
+def _red_local(texto):
+    """¿Es una dirección numérica de red local (o de este mismo equipo)?"""
+    try:
+        return ipaddress.ip_address(texto).is_private
+    except ValueError:
+        return False
+
+def crear_servidor(ruta_db=None, clave_demo=None, puerto=8000, red=False):
+    """Por defecto solo escucha en este equipo. Con red=True admite teléfonos de la misma red local."""
+    app = Aplicacion(ruta_db, clave_demo)
+
+    class Manejador(BaseHTTPRequestHandler):
+        server_version, sys_version, timeout = f"FerroGestion/{VERSION}", "", 30
+
+        def _enviar(self, r):
+            self.send_response(r.estado)
+            for k, v in [("Content-Type", r.tipo), ("Content-Length", str(len(r.cuerpo))), ("Cache-Control", "no-store"),
+                         ("Content-Security-Policy", "default-src 'self'; frame-ancestors 'none'"),
+                         ("X-Content-Type-Options", "nosniff"), *r.cabeceras]:
+                self.send_header(k, v)
+            self.end_headers()
+            self.wfile.write(r.cuerpo)
+
+        def _atender(self, metodo):
+            puerto_real = self.server.server_address[1]
+            cliente = self.client_address[0]
+            anfitrion, _, p = (self.headers.get("Host") or "").rpartition(":")
+            # solo nombres locales o direcciones numéricas: un sitio externo no puede hacerse pasar (DNS rebinding)
+            permitido = anfitrion in ("127.0.0.1", "localhost") or (red and _red_local(anfitrion))
+            if p != str(puerto_real) or not permitido or not _red_local(cliente):
+                return self._enviar(Respuesta({"error": "Dirección no permitida."}, 403))
+            try:
+                r = app.atender(metodo, self.path, self.headers, self.rfile.read,
+                                remoto=not ipaddress.ip_address(cliente).is_loopback)
+            except Exception:
+                logging.getLogger("ferro").exception("Error interno")
+                r = Respuesta({"error": "Error interno; quedó registrado en la consola."}, 500)
+            self._enviar(r)
+
+        def do_GET(self):
+            self._atender("GET")
+
+        def do_POST(self):
+            self._atender("POST")
+
+        def log_message(self, *args):
+            pass
+
+    class Servidor(ThreadingHTTPServer):
+        daemon_threads = True
+        allow_reuse_address = os.name != "nt"
+
+    return Servidor(("0.0.0.0" if red else "127.0.0.1", puerto), Manejador)

@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FerroGestión</title>
+<link rel="manifest" href="manifest.json"><link rel="icon" href="icono-192.png"><meta name="theme-color" content="#0f2a33"><link rel="stylesheet" href="estilos.css"></head>
+<body>
+<form id="acceso" class="tarjeta">
+  <h1>FerroGestión</h1>
+  <p>Para saber dónde está cada carro y anotar lo que pasa en el patio.</p>
+  <p class="nota">Prototipo con datos ficticios</p>
+  <label>Usuario <input name="usuario" autocomplete="username" autocapitalize="none" required></label>
+  <label>Contraseña <input name="clave" type="password" autocomplete="current-password" required></label>
+  <label class="opcion"><input type="checkbox" id="ver-clave"> Mostrar contraseña</label>
+  <button class="principal">Entrar</button>
+  <p id="error-acceso" class="mal" role="alert"></p>
+  <details><summary>¿No puedes entrar?</summary><ul>
+    <li>Revisa las mayúsculas de la contraseña.</li>
+    <li>En la demostración, la contraseña inicial aparece en la ventana de Terminal.</li>
+    <li>Después de 5 intentos fallidos hay que esperar 5 minutos.</li>
+    <li>Si la olvidaste, pide al administrador que te ponga otra.</li></ul></details>
+</form>
+<div id="app" hidden>
+  <aside id="menu"><div class="marca">FerroGestión<small id="ferro"></small></div><nav id="modulos"></nav></aside>
+  <div id="principal">
+    <header><h1 id="titulo"></h1><span class="hueco"></span><span id="quien"></span>
+      <button id="consejos-btn">💡 Consejos</button><button id="letra" title="Cambiar el tamaño de la letra">A+ Letra</button>
+      <button id="tema">Modo oscuro</button><button id="clave">Mi contraseña</button><button id="salir">Salir</button></header>
+    <div id="pestanas" role="tablist"></div>
+    <main>
+      <div id="guia"></div>
+      <p id="nota" class="nota"></p>
+      <div id="acciones" class="fila"></div>
+      <div id="filtros" class="fila"></div>
+      <div id="resumen"></div>
+      <div id="contenido"></div>
+    </main>
+  </div>
+  <button id="ayuda-btn" class="principal no-imprimir"></button>
+  <section id="chat" class="no-imprimir" aria-label="Asistente de ayuda" hidden>
+    <header><div><b>Asistente de ayuda</b><small>Responde con las guías del programa. No cambia ningún dato.</small></div>
+      <button id="chat-cerrar" aria-label="Cerrar el asistente">✕</button></header>
+    <div id="chat-mensajes" aria-live="polite"></div>
+    <form id="chat-forma"><input id="chat-texto" maxlength="300" placeholder="Escribe tu duda…" aria-label="Escribe tu duda" autocomplete="off">
+      <button class="principal">Enviar</button></form>
+  </section>
+</div>
+<dialog id="dialogo"><form id="formulario" method="dialog" novalidate></form></dialog>
+<dialog id="consejos"></dialog>
+<div id="aviso" role="status"></div>
+<script src="ayuda.js"></script>
+<script src="app.js"></script>
+</body></html>

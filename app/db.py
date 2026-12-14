@@ -1,0 +1,230 @@
+"""Base de datos (SQLite en este prototipo). Todos los datos de demostración son FICTICIOS."""
+import hashlib, os, secrets, sqlite3
+from datetime import datetime, timedelta, timezone
+from .nucleo import ahora, registrar, insertar
+
+ESQUEMA = """
+CREATE TABLE usuario(id INTEGER PRIMARY KEY, nombre TEXT UNIQUE NOT NULL, rol TEXT NOT NULL,
+  activo INTEGER NOT NULL DEFAULT 1, sal BLOB NOT NULL, hash BLOB NOT NULL);
+CREATE TABLE bitacora(id INTEGER PRIMARY KEY, fecha TEXT NOT NULL, usuario TEXT NOT NULL, accion TEXT NOT NULL,
+  detalle TEXT NOT NULL, hash_previo TEXT NOT NULL, hash TEXT NOT NULL);
+CREATE TABLE parametro(id INTEGER PRIMARY KEY, clave TEXT UNIQUE NOT NULL, valor TEXT NOT NULL);
+
+-- catálogos
+CREATE TABLE estacion(id INTEGER PRIMARY KEY, codigo TEXT UNIQUE NOT NULL, nombre TEXT NOT NULL, estado TEXT,
+  pais TEXT DEFAULT 'MX', fsac TEXT, splc TEXT, cp TEXT, intercambio INTEGER NOT NULL DEFAULT 0);
+CREATE TABLE cliente(id INTEGER PRIMARY KEY, codigo TEXT UNIQUE NOT NULL, nombre TEXT NOT NULL, cif TEXT,
+  direccion TEXT, ciudad TEXT, estado TEXT, cp TEXT, pais TEXT DEFAULT 'MX', credito_detenido INTEGER NOT NULL DEFAULT 0);
+CREATE TABLE sinonimo(id INTEGER PRIMARY KEY, texto TEXT UNIQUE NOT NULL, cliente_id INTEGER NOT NULL REFERENCES cliente(id));
+CREATE TABLE via(id INTEGER PRIMARY KEY, estacion_id INTEGER NOT NULL REFERENCES estacion(id), codigo TEXT NOT NULL,
+  nombre TEXT NOT NULL, tipo TEXT NOT NULL, longitud_m REAL NOT NULL CHECK(longitud_m>0),
+  cliente_id INTEGER REFERENCES cliente(id), UNIQUE(estacion_id,codigo));
+CREATE TABLE ferrocarril(id INTEGER PRIMARY KEY, scac TEXT UNIQUE NOT NULL, nombre TEXT NOT NULL,
+  socio_edi INTEGER NOT NULL DEFAULT 0, envia_997 INTEGER NOT NULL DEFAULT 1);
+CREATE TABLE mercancia(id INTEGER PRIMARY KEY, stcc TEXT UNIQUE NOT NULL, descripcion TEXT NOT NULL,
+  peligrosa INTEGER NOT NULL DEFAULT 0);
+CREATE TABLE cargo(id INTEGER PRIMARY KEY, codigo TEXT UNIQUE NOT NULL, descripcion TEXT NOT NULL,
+  importe REAL NOT NULL DEFAULT 0);
+CREATE TABLE demora_regla(id INTEGER PRIMARY KEY, codigo TEXT UNIQUE NOT NULL, cliente_id INTEGER REFERENCES cliente(id),
+  dias_libres INTEGER NOT NULL, tarifa_dia REAL NOT NULL);
+CREATE TABLE tipo_retencion(id INTEGER PRIMARY KEY, codigo TEXT UNIQUE NOT NULL, nombre TEXT NOT NULL,
+  impide_salida INTEGER NOT NULL DEFAULT 1);
+CREATE TABLE condicion_envio(id INTEGER PRIMARY KEY, codigo TEXT UNIQUE NOT NULL, titulo TEXT NOT NULL,
+  tema TEXT, categoria TEXT);
+
+-- equipo y operación
+CREATE TABLE carro(id INTEGER PRIMARY KEY, inicial TEXT NOT NULL, numero TEXT NOT NULL, tipo TEXT NOT NULL,
+  tipo_aar TEXT, longitud_m REAL NOT NULL CHECK(longitud_m>0), tara_kg INTEGER, capacidad_kg INTEGER,
+  cargado INTEGER NOT NULL DEFAULT 0, mal_orden INTEGER NOT NULL DEFAULT 0, almacenado INTEGER NOT NULL DEFAULT 0,
+  restriccion TEXT, inspeccion_pendiente INTEGER NOT NULL DEFAULT 0, en_linea INTEGER NOT NULL DEFAULT 1,
+  via_id INTEGER REFERENCES via(id), posicion INTEGER, block_to TEXT, switch_to TEXT, llegada TEXT,
+  UNIQUE(inicial,numero));
+CREATE TABLE movimiento(id INTEGER PRIMARY KEY, carro_id INTEGER NOT NULL REFERENCES carro(id), tipo TEXT NOT NULL,
+  origen_id INTEGER REFERENCES via(id), destino_id INTEGER REFERENCES via(id),
+  estado TEXT NOT NULL CHECK(estado IN ('simulado','programado','confirmado','cancelado')),
+  cliente_id INTEGER REFERENCES cliente(id), ferrocarril TEXT, nota TEXT, fecha_evento TEXT NOT NULL,
+  creado_por TEXT NOT NULL, creado_en TEXT NOT NULL, confirmado_por TEXT, confirmado_en TEXT);
+CREATE TABLE tren(id INTEGER PRIMARY KEY, identificacion TEXT NOT NULL, direccion TEXT NOT NULL, ferrocarril TEXT,
+  estacion_id INTEGER REFERENCES estacion(id), estado TEXT NOT NULL, eta TEXT, mensaje_id INTEGER, creado_en TEXT NOT NULL);
+CREATE TABLE tren_carro(id INTEGER PRIMARY KEY, tren_id INTEGER NOT NULL REFERENCES tren(id), secuencia INTEGER NOT NULL,
+  inicial TEXT NOT NULL, numero TEXT NOT NULL, tipo_aar TEXT, cargado INTEGER NOT NULL DEFAULT 0, stcc TEXT,
+  guia_numero TEXT, consignatario TEXT, UNIQUE(tren_id,inicial,numero));
+CREATE TABLE retencion(id INTEGER PRIMARY KEY, tipo TEXT NOT NULL, carro_id INTEGER REFERENCES carro(id),
+  unidad_id INTEGER, motivo TEXT NOT NULL, creada_en TEXT NOT NULL, liberada_en TEXT, liberada_por TEXT, nota TEXT);
+
+-- comercial
+CREATE TABLE guia(id INTEGER PRIMARY KEY, numero TEXT NOT NULL, fecha TEXT NOT NULL, estado TEXT NOT NULL,
+  origen_captura TEXT NOT NULL, inicial TEXT NOT NULL, numero_carro TEXT NOT NULL, cargado INTEGER NOT NULL DEFAULT 1,
+  remitente_id INTEGER REFERENCES cliente(id), consignatario_id INTEGER REFERENCES cliente(id),
+  pagador_id INTEGER REFERENCES cliente(id), origen_id INTEGER REFERENCES estacion(id),
+  destino_id INTEGER REFERENCES estacion(id), stcc TEXT, peso_kg INTEGER, unidades INTEGER DEFAULT 1, sello TEXT,
+  pago TEXT DEFAULT 'PP', ruta TEXT, block_to TEXT, switch_to TEXT, referencia TEXT, errores TEXT, creado_en TEXT NOT NULL);
+CREATE TABLE patron(id INTEGER PRIMARY KEY, nombre TEXT UNIQUE NOT NULL, datos TEXT NOT NULL, usos INTEGER NOT NULL DEFAULT 0);
+CREATE TABLE pedido(id INTEGER PRIMARY KEY, cliente_id INTEGER NOT NULL REFERENCES cliente(id), tipo TEXT NOT NULL,
+  cantidad INTEGER NOT NULL CHECK(cantidad>0), stcc TEXT, fecha_requerida TEXT NOT NULL, estado TEXT NOT NULL, creado_en TEXT NOT NULL);
+CREATE TABLE pedido_carro(id INTEGER PRIMARY KEY, pedido_id INTEGER NOT NULL REFERENCES pedido(id),
+  carro_id INTEGER NOT NULL REFERENCES carro(id), UNIQUE(pedido_id,carro_id));
+CREATE TABLE regla(id INTEGER PRIMARY KEY, tabla TEXT NOT NULL, orden INTEGER NOT NULL, descripcion TEXT NOT NULL,
+  activa INTEGER NOT NULL DEFAULT 1, criterios TEXT NOT NULL, aplicar TEXT NOT NULL, usos INTEGER NOT NULL DEFAULT 0);
+CREATE TABLE cargo_aplicado(id INTEGER PRIMARY KEY, codigo TEXT NOT NULL, carro_id INTEGER REFERENCES carro(id),
+  cliente_id INTEGER REFERENCES cliente(id), importe REAL NOT NULL, fecha TEXT NOT NULL, origen TEXT NOT NULL);
+CREATE TABLE tarifa(id INTEGER PRIMARY KEY, referencia TEXT NOT NULL, revision INTEGER NOT NULL DEFAULT 0,
+  scac TEXT NOT NULL, desde TEXT NOT NULL, hasta TEXT NOT NULL, origen_id INTEGER REFERENCES estacion(id),
+  destino_id INTEGER REFERENCES estacion(id), stcc_desde TEXT NOT NULL, stcc_hasta TEXT NOT NULL, condicion TEXT,
+  condicion_valor TEXT, importe REAL NOT NULL, moneda TEXT NOT NULL, unidad TEXT NOT NULL, ruta TEXT, estado TEXT NOT NULL,
+  UNIQUE(referencia,revision));
+
+-- intermodal
+CREATE TABLE unidad(id INTEGER PRIMARY KEY, inicial TEXT NOT NULL, numero TEXT NOT NULL, clase TEXT NOT NULL,
+  cargado INTEGER NOT NULL DEFAULT 0, estado TEXT NOT NULL, estacion_id INTEGER REFERENCES estacion(id), lugar TEXT,
+  carro_id INTEGER REFERENCES carro(id), chasis TEXT, sello TEXT, remitente TEXT, consignatario TEXT, origen TEXT,
+  destino TEXT, stcc TEXT, ruta TEXT, plan TEXT, UNIQUE(inicial,numero));
+CREATE TABLE unidad_evento(id INTEGER PRIMARY KEY, unidad_id INTEGER NOT NULL REFERENCES unidad(id), tipo TEXT NOT NULL,
+  detalle TEXT, fecha TEXT NOT NULL, usuario TEXT NOT NULL);
+
+-- EDI y utilerías
+CREATE TABLE mensaje_edi(id INTEGER PRIMARY KEY, direccion TEXT NOT NULL, emisor TEXT, receptor TEXT, control TEXT,
+  grupo TEXT, tipos TEXT, estado TEXT NOT NULL, acusado INTEGER NOT NULL DEFAULT 0, original TEXT NOT NULL,
+  resultado TEXT NOT NULL, usuario TEXT NOT NULL, fecha TEXT NOT NULL);
+CREATE TABLE borrado(id INTEGER PRIMARY KEY, fecha TEXT NOT NULL, usuario TEXT NOT NULL, que TEXT NOT NULL, motivo TEXT NOT NULL,
+  datos TEXT NOT NULL);
+"""
+
+def conectar(ruta=None):
+    con = sqlite3.connect(ruta or os.environ.get("FERRO_DB", "ferro2.db"), timeout=15,
+                          check_same_thread=False, isolation_level=None)
+    con.row_factory = sqlite3.Row
+    con.execute("PRAGMA foreign_keys=ON")
+    return con
+
+ITERACIONES = 600_000
+
+def hash_clave(clave, sal):
+    # PBKDF2 existe en cualquier Python; scrypt falta en el que trae macOS
+    return hashlib.pbkdf2_hmac("sha256", clave.encode(), sal, ITERACIONES)
+
+def crear_usuario(con, nombre, rol, clave):
+    sal = secrets.token_bytes(16)
+    return insertar(con, "usuario", {"nombre": nombre, "rol": rol, "sal": sal, "hash": hash_clave(clave, sal)})
+
+USUARIOS_DEMO = [("consulta", "consulta"), ("mesa", "mesa_carros"), ("patio", "jefe_patio"), ("edi", "edi"),
+                 ("rampa", "rampa"), ("comercial", "comercial"), ("admin", "admin")]
+
+# Tablas agregadas después: se crean también sobre una base que ya existía, sin tocar lo capturado
+ESQUEMA_PERSONAL = """
+CREATE TABLE IF NOT EXISTS persona(id INTEGER PRIMARY KEY, numero TEXT UNIQUE NOT NULL, nombre TEXT NOT NULL,
+  puesto TEXT NOT NULL, activo INTEGER NOT NULL DEFAULT 1);
+CREATE TABLE IF NOT EXISTS habilitacion(id INTEGER PRIMARY KEY, persona_id INTEGER NOT NULL REFERENCES persona(id),
+  nombre TEXT NOT NULL, vence TEXT NOT NULL, registrada_por TEXT NOT NULL, registrada_en TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS descanso(id INTEGER PRIMARY KEY, persona_id INTEGER NOT NULL REFERENCES persona(id),
+  desde TEXT NOT NULL, hasta TEXT NOT NULL, registrado_por TEXT NOT NULL, anulado_motivo TEXT);
+CREATE TABLE IF NOT EXISTS tripulacion(id INTEGER PRIMARY KEY, tren_id INTEGER NOT NULL REFERENCES tren(id),
+  persona_id INTEGER NOT NULL REFERENCES persona(id), funcion TEXT NOT NULL, asignada_por TEXT NOT NULL,
+  asignada_en TEXT NOT NULL, retirada_en TEXT, retirada_motivo TEXT);
+"""
+
+def preparar_personal(con):
+    nueva = not con.execute("SELECT 1 FROM sqlite_master WHERE name='persona'").fetchone()
+    con.executescript(ESQUEMA_PERSONAL)
+    if not nueva:
+        return
+    hoy = datetime.now()
+    dia = lambda n: (hoy + timedelta(days=n)).strftime("%Y-%m-%d")
+    hora = lambda n: (hoy + timedelta(hours=n)).strftime("%Y-%m-%dT%H:%M")
+    con.execute("BEGIN")
+    for numero, puesto, vence in [("D001", "Maquinista", 300), ("D002", "Conductor", 300), ("D003", "Garrotero", 20),
+                                  ("D004", "Maquinista", -15), ("D005", "Conductor", 200), ("D006", "Garrotero", 250)]:
+        pid = insertar(con, "persona", {"numero": numero, "nombre": f"PERSONA DEMO {numero[-1]}", "puesto": puesto})
+        insertar(con, "habilitacion", {"persona_id": pid, "nombre": "Habilitación de ejemplo", "vence": dia(vence),
+                                       "registrada_por": "sistema", "registrada_en": ahora()})
+        if numero == "D005":
+            insertar(con, "descanso", {"persona_id": pid, "desde": hora(-2), "hasta": hora(10), "registrado_por": "sistema"})
+    con.execute("COMMIT")
+
+def inicializar(con, clave_demo):
+    if con.execute("SELECT 1 FROM sqlite_master WHERE name='usuario'").fetchone():
+        preparar_personal(con)
+        return False
+    con.executescript(ESQUEMA)
+    con.execute("BEGIN")
+    for nombre, rol in USUARIOS_DEMO:
+        crear_usuario(con, nombre, rol, clave_demo)
+    sembrar(con)
+    registrar(con, "sistema", "datos_demo", {"nota": "datos ficticios"})
+    con.execute("COMMIT")
+    preparar_personal(con)
+    return True
+
+def sembrar(con):
+    for k, v in {"ferrocarril_scac": "FDEM", "ferrocarril_nombre": "Ferrocarril de demostración", "moneda": "MXN"}.items():
+        insertar(con, "parametro", {"clave": k, "valor": v})
+    est = {}
+    for cod, nom, edo, fsac, splc, cp, ic in [("NTE", "PATIO DEMO NORTE", "YU", "10001", "900001", "97000", 0),
+                                             ("SUR", "TERMINAL DEMO SUR", "QR", "10002", "900002", "77500", 0),
+                                             ("ENL", "ENLACE DEMO", "CA", "10003", "900003", "24000", 1)]:
+        est[cod] = insertar(con, "estacion", {"codigo": cod, "nombre": nom, "estado": edo, "fsac": fsac, "splc": splc, "cp": cp, "intercambio": ic})
+    cli = {}
+    for cod, nom, cif, cd, edo, cred in [("CEM", "CEMENTOS DEMO", "0000000000001", "MERIDA", "YU", 0),
+                                         ("GRA", "GRANOS DEMO", "0000000000002", "CANCUN", "QR", 0),
+                                         ("COM", "COMBUSTIBLES DEMO", "0000000000003", "CAMPECHE", "CA", 0),
+                                         ("MOR", "COMERCIAL DEMO CON ADEUDO", "0000000000004", "MERIDA", "YU", 1)]:
+        cli[cod] = insertar(con, "cliente", {"codigo": cod, "nombre": nom, "cif": cif, "direccion": "CALLE DEMO 1",
+                                             "ciudad": cd, "estado": edo, "cp": "97000", "credito_detenido": cred})
+    insertar(con, "sinonimo", {"texto": "CEMENTOS DEMO SA", "cliente_id": cli["CEM"]})
+    vias = {}
+    for e, cod, nom, tipo, largo, c in [("NTE", "R1", "Recepción 1", "recepcion", 220, None), ("NTE", "R2", "Recepción 2", "recepcion", 220, None),
+            ("NTE", "C1", "Clasificación 1", "clasificacion", 180, None), ("NTE", "C2", "Clasificación 2", "clasificacion", 180, None),
+            ("NTE", "CD", "Carga Cementos Demo", "cliente", 120, "CEM"), ("NTE", "T1", "Taller", "taller", 80, None),
+            ("NTE", "RMP", "Rampa intermodal", "rampa", 150, None), ("SUR", "P1", "Recepción Sur", "recepcion", 250, None),
+            ("SUR", "IND", "Espuela Granos Demo", "cliente", 120, "GRA"), ("ENL", "IC", "Vía de intercambio", "intercambio", 400, None)]:
+        vias[cod] = insertar(con, "via", {"estacion_id": est[e], "codigo": cod, "nombre": nom, "tipo": tipo,
+                                          "longitud_m": largo, "cliente_id": cli.get(c)})
+    for s, n, socio in [("FDEM", "Ferrocarril de demostración", 0), ("SOCD", "Ferrocarril socio de demostración", 1)]:
+        insertar(con, "ferrocarril", {"scac": s, "nombre": n, "socio_edi": socio})
+    for stcc, d, p in [("9900001", "CEMENTO (DEMO)", 0), ("9900002", "GRANO (DEMO)", 0), ("4900001", "COMBUSTIBLE (DEMO)", 1),
+                       ("9900003", "MERCANCIA GENERAL (DEMO)", 0)]:
+        insertar(con, "mercancia", {"stcc": stcc, "descripcion": d, "peligrosa": p})
+    for cod, d, imp in [("MANIOBRA", "Maniobra especial (valor de ejemplo)", 1500), ("PESAJE", "Pesaje (valor de ejemplo)", 600)]:
+        insertar(con, "cargo", {"codigo": cod, "descripcion": d, "importe": imp})
+    insertar(con, "demora_regla", {"codigo": "GENERAL", "cliente_id": None, "dias_libres": 2, "tarifa_dia": 1000})
+    for cod, nom, imp in [("credito", "Crédito detenido", 1), ("peligroso", "Material peligroso por revisar", 1),
+            ("aduana", "Aduana", 1), ("mal_orden", "Mal orden", 1), ("peso", "Exceso de peso", 1), ("embargo", "Embargo o restricción", 1),
+            ("sin_guia", "Carro cargado sin guía", 1), ("edi", "EDI incompleto o inválido", 0), ("cliente", "Instrucción del cliente", 0),
+            ("rampa", "Falta documentación para rampa", 1)]:
+        insertar(con, "tipo_retencion", {"codigo": cod, "nombre": nom, "impide_salida": imp})
+    tipos = [("tolva", "C113", 18.0, 24000, 100000), ("tanque", "T108", 17.0, 29000, 90000), ("plataforma", "F483", 27.0, 30000, 90000),
+             ("furgon", "A606", 19.0, 32000, 95000), ("gondola", "G313", 16.0, 26000, 100000)]
+    plan = [("R1", 7), ("R2", 4), ("C1", 5), ("C2", 3), ("CD", 2), ("T1", 2), ("P1", 3), ("RMP", 2)]
+    n = 0
+    stcc_de = {"tolva": "9900001", "tanque": "4900001", "plataforma": "9900003", "furgon": "9900002", "gondola": "9900003"}
+    for cod, cuantos in plan:
+        for pos in range(1, cuantos + 1):
+            tipo, aar, largo, tara, cap = tipos[2] if cod == "RMP" else tipos[n % 5]
+            cargado = 0 if cod == "RMP" else int(n % 3 != 0)
+            llegada = (datetime.now(timezone.utc) - timedelta(days=(n % 6) if cod != "CD" else 6)).isoformat(timespec="seconds")
+            insertar(con, "carro", {"inicial": "DEMO", "numero": str(1001 + n), "tipo": tipo, "tipo_aar": aar, "longitud_m": largo,
+                "tara_kg": tara, "capacidad_kg": cap, "cargado": cargado, "mal_orden": int(cod == "T1"),
+                "restriccion": "No humpear" if n == 9 else None, "inspeccion_pendiente": int(n % 7 == 3),
+                "via_id": vias[cod], "posicion": pos, "llegada": llegada})
+            if cod == "CD":      # colocados hace 5 días: sirven para ver el cálculo de demora
+                puesto = (datetime.now(timezone.utc) - timedelta(days=5)).isoformat(timespec="seconds")
+                insertar(con, "movimiento", {"carro_id": con.execute("SELECT MAX(id) FROM carro").fetchone()[0], "tipo": "colocacion",
+                    "destino_id": vias[cod], "estado": "confirmado", "cliente_id": cli["CEM"], "fecha_evento": puesto,
+                    "creado_por": "sistema", "creado_en": puesto, "confirmado_por": "sistema", "confirmado_en": puesto})
+            if cargado:
+                destino = est["SUR"]
+                insertar(con, "guia", {"numero": str(100001 + n), "fecha": llegada[:10], "estado": "activa", "origen_captura": "manual",
+                    "inicial": "DEMO", "numero_carro": str(1001 + n), "cargado": 1, "remitente_id": cli["CEM"], "consignatario_id": cli["GRA"],
+                    "pagador_id": cli["CEM"], "origen_id": est["NTE"], "destino_id": destino, "stcc": stcc_de[tipo], "peso_kg": 60000,
+                    "unidades": 1, "pago": "PP", "ruta": "FDEM", "creado_en": llegada})
+            n += 1
+    for u, ini, num, clase, lugar, car in [(1, "DEMU", "200001", "contenedor", "A-01", 1), (2, "DEMU", "200002", "contenedor", "A-02", 1),
+                                        (3, "DEMT", "300001", "remolque", "B-01", 0)]:
+        insertar(con, "unidad", {"inicial": ini, "numero": num, "clase": clase, "cargado": car, "estado": "en_tierra",
+            "estacion_id": est["NTE"], "lugar": lugar, "remitente": "CEMENTOS DEMO", "consignatario": "GRANOS DEMO",
+            "origen": "MERIDA YU", "destino": "CANCUN QR", "stcc": "9900003", "ruta": "FDEM", "plan": "COFC" if clase == "contenedor" else "TOFC"})
+    for tabla, orden, desc, crit, apl in [
+        ("edi_entrante", 10, "Cemento de demostración: entregar en SUR", '{"stcc_prefijo":"9900001"}', '{"block_to":"SUR","switch_to":"R2"}'),
+        ("intercambio", 10, "Material peligroso: retener a revisión", '{"stcc_prefijo":"49"}', '{"retencion":"peligroso"}'),
+        ("movimiento", 10, "Entrada a taller: marcar inspección", '{"tipo_via":"taller"}', '{"inspeccion":1}')]:
+        insertar(con, "regla", {"tabla": tabla, "orden": orden, "descripcion": desc, "criterios": crit, "aplicar": apl})

@@ -1,0 +1,16 @@
+FerroGestión para Android (código de la app, todavía SIN compilar)
+
+La app es una ventana al programa que corre en la computadora (icono «Abrir para telefono»).
+No guarda datos en el teléfono: todos usan la misma base de la computadora.
+
+Para generar el archivo instalable (APK), en una computadora con Android Studio e internet:
+  1. Open → elegir esta carpeta «android».
+  2. Esperar a que termine la sincronización de Gradle (descarga lo que falte).
+  3. Menú Build → Build APK(s).
+  4. El archivo queda en app/build/outputs/apk/debug/app-debug.apk
+  5. Pasarlo al teléfono e instalarlo (Android pedirá permitir apps de origen desconocido).
+
+Al abrir la app, escribe la dirección que muestra la computadora, por ejemplo 192.168.1.20:8000
+
+El APK de depuración sirve solo para pruebas. Antes de usarlo en operación hacen falta HTTPS,
+firma institucional y la revisión de seguridad.

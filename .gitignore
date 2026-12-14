@@ -1,0 +1,11 @@
+# datos locales: cada carpeta tiene su propia base
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+respaldos/
+# entorno y cachés
+.venv/
+__pycache__/
+.pytest_cache/
+.DS_Store

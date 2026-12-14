@@ -108,10 +108,11 @@ def vista(modulo, ident, titulo, permiso="ver", filtros=(), fila=(), nota=""):
         return fn
     return deco
 
-def accion(modulo, ident, titulo, permiso, campos=(), nota="", oculta=False):
+def accion(modulo, ident, titulo, permiso, campos=(), nota="", oculta=False, transaccion=True):
+    """transaccion=False: la función maneja la base por su cuenta (p. ej. respaldos); la bitácora se anota después."""
     def deco(fn):
         ACCIONES[f"{modulo}.{ident}"] = {"modulo": modulo, "titulo": titulo, "permiso": permiso, "campos": list(campos),
-                                         "nota": nota, "oculta": oculta, "fn": fn}
+                                         "nota": nota, "oculta": oculta, "transaccion": transaccion, "fn": fn}
         return fn
     return deco
 
@@ -166,9 +167,15 @@ def ejecutar(con, usuario, clave, datos):
         raise ReglaError("Operación desconocida.", 404)
     exigir(usuario, a["permiso"])
     d = limpiar(a["campos"], datos)
+    seguro = {k: v for k, v in d.items() if v not in (None, "") and "clave" not in k and k != "mensaje"}
+    if not a["transaccion"]:
+        r = a["fn"](con, usuario, d) or {}
+        with transaccion(con):
+            registrar(con, usuario["nombre"], clave, seguro)
+        r.setdefault("mensaje", "Operación registrada.")
+        return r
     with transaccion(con):
         r = a["fn"](con, usuario, d) or {}
-        seguro = {k: v for k, v in d.items() if v not in (None, "") and "clave" not in k and k != "mensaje"}
         registrar(con, usuario["nombre"], clave, seguro)
     r.setdefault("mensaje", "Operación registrada.")
     return r

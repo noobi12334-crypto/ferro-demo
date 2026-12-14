@@ -79,3 +79,7 @@ h3{font-size:15px;margin:12px 0 4px}.grande-texto{font-size:18px}
 #chat-forma{display:flex;gap:6px;padding:10px;border-top:1px solid var(--borde)}#chat-forma input{flex:1;min-width:0}
 @media(max-width:800px){#app{grid-template-columns:minmax(0,1fr);grid-template-rows:auto 1fr}#menu{padding:8px}#modulos{flex-direction:row;overflow-x:auto}#modulos button{white-space:nowrap}#modulos button small,#modulos .grupo,#quien{display:none}.marca{padding-bottom:6px}.dos{grid-template-columns:minmax(0,1fr)}header button{padding:6px 9px;font-size:14px}#chat{inset:0!important;width:auto!important;height:auto!important;border-radius:0!important}main{padding-bottom:80px}}
 @media print{#menu,header,#pestanas,#acciones,#filtros,.no-imprimir,#aviso,dialog{display:none!important}#app{display:block}.tabla{max-height:none;overflow:visible;border:0}body{background:#fff;color:#000}}
+.alertas{display:grid;gap:6px;margin-bottom:18px}
+.alerta{display:flex;gap:10px;align-items:center;text-align:left;border-left:4px solid #b97809}
+.alerta.alta{border-left-color:#c0392b}.alerta .punto{width:10px;height:10px;border-radius:50%;background:#b97809;flex:none}
+.alerta.alta .punto{background:#c0392b}.alerta span:nth-child(2){flex:1}.alerta .ir{color:var(--suave);font-size:20px}

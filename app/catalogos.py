@@ -1,20 +1,37 @@
 """Catálogos maestros: alta, cambio, baja con bitácora e importación desde CSV."""
-import csv, io, sqlite3
-from .nucleo import C, ReglaError, accion, actualizar, anotar_borrado, insertar, una, vista
+import csv, io, re, sqlite3
+from .nucleo import C, ReglaError, accion, actualizar, anotar_borrado, fuente, insertar, una, vista
 
 SI_NO = "casilla"
 TIPOS_VIA = [("recepcion", "Recepción"), ("clasificacion", "Clasificación"), ("carga", "Carga y descarga"), ("cliente", "Espuela de cliente"),
-             ("taller", "Taller"), ("rampa", "Rampa intermodal"), ("intercambio", "Intercambio"), ("principal", "Vía principal"), ("almacen", "Almacenamiento")]
+             ("taller", "Taller"), ("rampa", "Rampa intermodal"), ("intercambio", "Intercambio"), ("principal", "Vía principal"), ("almacen", "Almacenamiento"),
+             ("combustible", "Descarga de combustibles"), ("contenedores", "Patio de contenedores")]
+TIPOS_ESTACION = [("estacion", "Estación de paso"), ("terminal_carga", "Terminal de carga"), ("terminal_intermodal", "Terminal intermodal o multimodal"),
+                  ("terminal_combustibles", "Terminal de combustibles"), ("patio", "Patio de maniobras"), ("taller", "Taller o base de mantenimiento"),
+                  ("conexion", "Conexión con otro ferrocarril"), ("puerto", "Puerto")]
+SECTORES = [("combustibles", "Combustibles y energía"), ("construccion", "Construcción y cemento"), ("agroindustria", "Agroindustria y granos"),
+            ("turismo", "Hotelería, restaurantes y turismo"), ("comercio", "Comercio y abasto"), ("manufactura", "Manufactura e industria"),
+            ("logistica", "Logística, puerto y agentes de carga"), ("gobierno", "Gobierno"), ("otro", "Otro")]
+RFC = re.compile(r"^[A-ZÑ&]{3,4}\d{6}[A-Z0-9]{3}$")      # 12 (moral) o 13 (física) caracteres
+CORREO = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 ID = [C("id", "Registro", "entero", True, valor="oculto")]
+REFERENCIAS = {"clientes": "cliente", "estaciones": "estacion", "tramos": "tramo"}     # opciones que apuntan a otro catálogo
 
 CATALOGOS = [
-    ("estacion", "Estaciones", [C("codigo", "Código", req=True), C("nombre", "Nombre", req=True), C("estado", "Estado"), C("pais", "País"),
-        C("fsac", "FSAC"), C("splc", "SPLC"), C("cp", "Código postal"), C("intercambio", "Punto de intercambio", SI_NO)]),
+    ("tramo", "Tramos y ramales", [C("codigo", "Código", req=True), C("nombre", "Nombre", req=True), C("origen", "Desde"), C("destino", "Hasta"),
+        C("km_inicio", "Km inicial", "numero"), C("km_fin", "Km final", "numero"), C("carga", "Con servicio de carga", SI_NO, valor=1)]),
+    ("estacion", "Estaciones y terminales", [C("codigo", "Código", req=True), C("nombre", "Nombre", req=True),
+        C("tipo", "Tipo", opciones=TIPOS_ESTACION, valor="estacion"), C("tramo_id", "Tramo", "entero", opciones="tramos"),
+        C("km", "Kilómetro (cadenamiento)", "numero"), C("municipio", "Municipio"), C("estado", "Estado"), C("pais", "País"),
+        C("especialidad", "Qué maneja (combustibles, contenedores…)"), C("fsac", "FSAC"), C("splc", "SPLC"), C("cp", "Código postal"),
+        C("intercambio", "Punto de intercambio", SI_NO), C("activa", "En operación", SI_NO, valor=1)]),
     ("via", "Vías", [C("estacion_id", "Estación", "entero", True, "estaciones"), C("codigo", "Código", req=True), C("nombre", "Nombre", req=True),
         C("tipo", "Tipo", req=True, opciones=TIPOS_VIA), C("longitud_m", "Longitud (m)", "numero", True),
         C("cliente_id", "Cliente atendido", "entero", opciones="clientes")]),
-    ("cliente", "Clientes", [C("codigo", "Código", req=True), C("nombre", "Nombre", req=True), C("cif", "CIF (13)"), C("direccion", "Dirección"),
-        C("ciudad", "Ciudad"), C("estado", "Estado"), C("cp", "Código postal"), C("pais", "País"), C("credito_detenido", "Crédito detenido", SI_NO)]),
+    ("cliente", "Clientes", [C("codigo", "Código", req=True), C("nombre", "Nombre o razón social", req=True), C("rfc", "RFC"),
+        C("sector", "Sector", opciones=SECTORES), C("contacto", "Persona de contacto"), C("telefono", "Teléfono"), C("correo", "Correo"),
+        C("direccion", "Dirección"), C("ciudad", "Ciudad"), C("estado", "Estado"), C("cp", "Código postal"), C("pais", "País"),
+        C("cif", "CIF (13, para EDI)"), C("credito_detenido", "Crédito detenido", SI_NO)]),
     ("sinonimo", "Sinónimos de clientes", [C("texto", "Como llega escrito", req=True), C("cliente_id", "Cliente", "entero", True, "clientes")]),
     ("ferrocarril", "Ferrocarriles y socios EDI", [C("scac", "SCAC", req=True), C("nombre", "Nombre", req=True), C("socio_edi", "Socio EDI", SI_NO),
         C("envia_997", "Enviarle 997", SI_NO)]),
@@ -36,6 +53,16 @@ def _fijar(tabla, titulo, campos):
             raise ReglaError("El STCC debe tener 7 dígitos.", 400)
         if tabla == "cliente" and d.get("cif") and len(d["cif"]) != 13:
             raise ReglaError("El CIF debe tener 13 caracteres.", 400)
+        if tabla == "estacion" and "tipo" in d and not d["tipo"]:
+            d["tipo"] = "estacion"
+        if d.get("rfc"):
+            d["rfc"] = d["rfc"].upper().replace(" ", "").replace("-", "")
+            if not RFC.match(d["rfc"]):
+                raise ReglaError("El RFC no es válido: 12 caracteres para una empresa o 13 para una persona (ej. ABC010203XY1).", 400)
+        if d.get("correo") and not CORREO.match(d["correo"]):
+            raise ReglaError("El correo no es válido.", 400)
+        if d.get("km_inicio") is not None and d.get("km_fin") is not None and d["km_fin"] < d["km_inicio"]:
+            raise ReglaError("El kilómetro final no puede ser menor que el inicial.", 400)
         if "longitud_m" in d and not d["longitud_m"]:
             raise ReglaError("La longitud debe ser mayor que cero.", 400)
         return d
@@ -58,10 +85,11 @@ def _fijar(tabla, titulo, campos):
                 v = r[c["nombre"]]
                 if c["tipo"] == SI_NO:
                     v = "Sí" if v else "No"
-                elif c["opciones"] == "clientes" or c["opciones"] == "estaciones":
-                    t = "cliente" if c["opciones"] == "clientes" else "estacion"
-                    x = con.execute(f"SELECT codigo FROM {t} WHERE id=?", (v,)).fetchone()
+                elif isinstance(c["opciones"], str) and c["opciones"] in REFERENCIAS:
+                    x = con.execute(f"SELECT codigo FROM {REFERENCIAS[c['opciones']]} WHERE id=?", (v,)).fetchone()
                     v = x["codigo"] if x else ""
+                elif isinstance(c["opciones"], list) and v is not None:
+                    v = dict(c["opciones"]).get(v, v)
                 fila[c["titulo"].split(" (vacío")[0]] = "" if v is None else v
             out.append(fila)
         return out
@@ -101,7 +129,7 @@ def _fijar(tabla, titulo, campos):
         llave = campos[1 if tabla == "via" else 0]["nombre"]
         for i, r in enumerate(lector, 2):
             r = {(k or "").strip().lower(): (v or "").strip() for k, v in r.items() if k}
-            for campo, t in (("cliente_id", "cliente"), ("estacion_id", "estacion")):
+            for campo, t in (("cliente_id", "cliente"), ("estacion_id", "estacion"), ("tramo_id", "tramo")):
                 if campo in nombres and r.get(t):
                     x = con.execute(f"SELECT id FROM {t} WHERE codigo=?", (r[t].upper(),)).fetchone()
                     if not x:
@@ -128,3 +156,62 @@ def _fijar(tabla, titulo, campos):
 
 for _t, _titulo, _campos in CATALOGOS:
     _fijar(_t, _titulo, _campos)
+
+@fuente("tramos")
+def _tramos(con):
+    return [(r["id"], f"{r['codigo']} · {r['nombre']}") for r in con.execute("SELECT * FROM tramo ORDER BY codigo")]
+
+# ---------------------------------------------------------------- red de Tren Maya (información pública)
+# Fuentes: comunicados del Gobierno de México y Proyectos México (Banobras), 2025-2026. Los kilómetros, municipios y alcances
+# deben confirmarse con el área de operación antes de usarlos; lo que no se conoce se deja vacío.
+TRAMOS_TM = [
+    ("T1", "Tramo 1 Palenque – Escárcega", "Palenque", "Escárcega", None, None, 1),
+    ("T2", "Tramo 2 Escárcega – Calkiní", "Escárcega", "Calkiní", None, None, 1),
+    ("T3", "Tramo 3 Calkiní – Izamal", "Calkiní", "Izamal", None, None, 1),
+    ("T4", "Tramo 4 Izamal – Cancún", "Izamal", "Cancún", None, None, 1),
+    ("T5", "Tramo 5 Cancún – Tulum", "Cancún", "Tulum", None, None, 0),
+    ("T6", "Tramo 6 Tulum – Chetumal", "Tulum", "Chetumal", None, None, 0),
+    ("T7", "Tramo 7 Chetumal – Escárcega", "Chetumal", "Escárcega", None, None, 1),
+    ("RPP", "Ramal de carga Poxilá – Progreso", "Poxilá", "Progreso", 0, 48.7, 1),
+    ("RPM", "Ramal Poxilá – Mérida (rehabilitado)", "Poxilá", "Mérida", 0, 18.9, 1),
+]
+TERMINALES_TM = [   # código, nombre, tipo, tramo, municipio, estado, especialidad, intercambio
+    ("PAL", "TERMINAL DE CARGA PALENQUE", "terminal_intermodal", "T1", "Palenque", "CS",
+     "Enlace con la Línea FA del Interoceánico hacia Coatzacoalcos", 1),
+    ("POX", "TERMINAL MULTIMODAL POXILÁ", "terminal_intermodal", "T3", "Umán", "YU",
+     "Complejo multimodal de Mérida; origen del ramal a Progreso", 0),
+    ("PRG", "TERMINAL DE CARGA PROGRESO", "terminal_combustibles", "RPP", "Progreso", "YU",
+     "Combustibles y carga portuaria", 0),
+    ("CUN", "TERMINAL DE CARGA CANCÚN", "terminal_intermodal", "T4", "Benito Juárez", "QR",
+     "Distribución a la zona hotelera; almacenamiento de combustibles", 0),
+    ("CTM", "TERMINAL DE CARGA CHETUMAL", "terminal_carga", "T7", "Othón P. Blanco", "QR",
+     "Segunda etapa del servicio de carga", 0),
+]
+
+@accion("catalogos", "tramo__red_tren_maya", "Cargar tramos y terminales de Tren Maya", "maestros",
+        nota="Agrega los 7 tramos, los ramales de Poxilá y las 5 terminales de carga anunciadas (Palenque, Poxilá, Progreso, Cancún "
+             "y Chetumal). No cambia ni borra lo que ya exista con el mismo código. Los kilómetros y alcances son preliminares: "
+             "revísalos con el área de operación.")
+def red_tren_maya(con, u, d):
+    nuevos, omitidos = [], []
+    tramo_id = {}
+    for codigo, nombre, origen, destino, km0, km1, carga in TRAMOS_TM:
+        r = con.execute("SELECT id FROM tramo WHERE codigo=?", (codigo,)).fetchone()
+        if r:
+            omitidos.append(codigo)
+            tramo_id[codigo] = r["id"]
+            continue
+        tramo_id[codigo] = insertar(con, "tramo", {"codigo": codigo, "nombre": nombre, "origen": origen, "destino": destino,
+                                                   "km_inicio": km0, "km_fin": km1, "carga": carga})
+        nuevos.append(codigo)
+    for codigo, nombre, tipo, tramo, municipio, estado, especialidad, intercambio in TERMINALES_TM:
+        if con.execute("SELECT 1 FROM estacion WHERE codigo=?", (codigo,)).fetchone():
+            omitidos.append(codigo)
+            continue
+        insertar(con, "estacion", {"codigo": codigo, "nombre": nombre, "tipo": tipo, "tramo_id": tramo_id[tramo], "municipio": municipio,
+                                   "estado": estado, "pais": "MX", "especialidad": especialidad, "intercambio": intercambio, "activa": 1})
+        nuevos.append(codigo)
+    mensaje = f"Se agregaron {len(nuevos)} registros."
+    if omitidos:
+        mensaje += f" Ya existían y no se tocaron: {', '.join(omitidos)}."
+    return {"mensaje": mensaje + " Faltan las vías de cada terminal: agrégalas en la pestaña «Vías»."}

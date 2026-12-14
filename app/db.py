@@ -141,9 +141,31 @@ def preparar_personal(con):
             insertar(con, "descanso", {"persona_id": pid, "desde": hora(-2), "hasta": hora(10), "registrado_por": "sistema"})
     con.execute("COMMIT")
 
+# Red y terminales (agregado después): tramos de vía, tipo y ubicación de estaciones, datos fiscales y sector de clientes
+ESQUEMA_RED = """
+CREATE TABLE IF NOT EXISTS tramo(id INTEGER PRIMARY KEY, codigo TEXT UNIQUE NOT NULL, nombre TEXT NOT NULL,
+  origen TEXT, destino TEXT, km_inicio REAL, km_fin REAL, carga INTEGER NOT NULL DEFAULT 1);
+"""
+COLUMNAS_RED = {
+    "estacion": [("tipo", "TEXT NOT NULL DEFAULT 'estacion'"), ("tramo_id", "INTEGER REFERENCES tramo(id)"), ("km", "REAL"),
+                 ("municipio", "TEXT"), ("especialidad", "TEXT"), ("activa", "INTEGER NOT NULL DEFAULT 1")],
+    "cliente": [("rfc", "TEXT"), ("sector", "TEXT"), ("contacto", "TEXT"), ("telefono", "TEXT"), ("correo", "TEXT")],
+}
+
+def preparar_red(con):
+    con.executescript(ESQUEMA_RED)
+    for tabla, columnas in COLUMNAS_RED.items():
+        hay = {r["name"] for r in con.execute(f"PRAGMA table_info({tabla})")}
+        for nombre, tipo in columnas:
+            if nombre not in hay:
+                con.execute(f"ALTER TABLE {tabla} ADD COLUMN {nombre} {tipo}")
+                if (tabla, nombre) == ("estacion", "tipo"):      # base anterior: los intercambios ya se conocían
+                    con.execute("UPDATE estacion SET tipo='conexion' WHERE intercambio=1")
+
 def inicializar(con, clave_demo):
     if con.execute("SELECT 1 FROM sqlite_master WHERE name='usuario'").fetchone():
         preparar_personal(con)
+        preparar_red(con)
         return False
     con.executescript(ESQUEMA)
     con.execute("BEGIN")
@@ -153,6 +175,11 @@ def inicializar(con, clave_demo):
     registrar(con, "sistema", "datos_demo", {"nota": "datos ficticios"})
     con.execute("COMMIT")
     preparar_personal(con)
+    preparar_red(con)
+    con.execute("UPDATE estacion SET tipo='terminal_carga' WHERE codigo IN ('NTE','SUR')")
+    con.execute("UPDATE estacion SET tipo='conexion' WHERE intercambio=1")
+    for codigo, sector in (("CEM", "construccion"), ("GRA", "agroindustria"), ("COM", "combustibles"), ("MOR", "comercio")):
+        con.execute("UPDATE cliente SET sector=? WHERE codigo=?", (sector, codigo))
     return True
 
 def sembrar(con):

@@ -1,5 +1,5 @@
 """Servidor local: API y archivos de la interfaz. Usa solo la biblioteca estándar de Python."""
-import csv, io, ipaddress, json, logging, os, secrets, sqlite3, time
+import csv, io, ipaddress, json, logging, os, secrets, sqlite3, threading, time
 from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -7,7 +7,7 @@ from urllib.parse import parse_qs, unquote, urlsplit
 
 from . import VERSION, db, nucleo
 from . import patio, comercial, intermodal, edi, reglas, catalogos, utilerias, seguridad, reportes, personal   # registran vistas y acciones
-from . import asistente
+from . import asistente, alertas, respaldos
 from .nucleo import ReglaError, ACCIONES, VISTAS, FUENTES, MODULOS, puede, exigir
 
 WEB = Path(__file__).resolve().parent.parent / "web"
@@ -122,6 +122,9 @@ class Aplicacion:
     def preguntar(self, con, u, b, pet):
         return asistente.responder(con, u, b.get("pregunta"), b.get("pantalla", ""))
 
+    def avisos(self, con, u, b, pet):
+        return {"alertas": alertas.alertas(con, u)}
+
     def mensaje(self, con, u, b, pet):
         exigir(u, "edi")
         return edi.detalle(con, int(pet["param"]))
@@ -129,7 +132,7 @@ class Aplicacion:
     def resolver(self, metodo, ruta):
         fijas = {("POST", "/api/entrar"): (self.entrar, True), ("POST", "/api/salir"): (self.salir, False),
                  ("GET", "/api/menu"): (self.menu, False), ("GET", "/api/patio"): (self.patio_grafico, False),
-                 ("GET", "/api/ayuda"): (self.ayuda, False), ("POST", "/api/asistente"): (self.preguntar, False)}
+                 ("GET", "/api/ayuda"): (self.ayuda, False), ("GET", "/api/alertas"): (self.avisos, False), ("POST", "/api/asistente"): (self.preguntar, False)}
         if (metodo, ruta) in fijas:
             return (*fijas[(metodo, ruta)], "")
         for m, prefijo, fn in (("GET", "/api/formulario/", self.formulario), ("GET", "/api/vista/", self.ver),
@@ -208,9 +211,26 @@ def _red_local(texto):
     except ValueError:
         return False
 
-def crear_servidor(ruta_db=None, clave_demo=None, puerto=8000, red=False):
+def respaldar_periodicamente(base, cada_segundos=3600):
+    """Hilo de fondo: revisa cada hora si toca la copia automática diaria."""
+    def ciclo():
+        while True:
+            try:
+                hecha = respaldos.respaldo_diario(base)
+                if hecha:
+                    logging.getLogger("ferro").info("Respaldo automático: %s", hecha.name)
+            except Exception:
+                logging.getLogger("ferro").exception("No se pudo hacer el respaldo automático")
+            time.sleep(cada_segundos)
+    hilo = threading.Thread(target=ciclo, name="respaldos", daemon=True)
+    hilo.start()
+    return hilo
+
+def crear_servidor(ruta_db=None, clave_demo=None, puerto=8000, red=False, respaldo_automatico=True):
     """Por defecto solo escucha en este equipo. Con red=True admite teléfonos de la misma red local."""
     app = Aplicacion(ruta_db, clave_demo)
+    if respaldo_automatico:
+        respaldar_periodicamente(Path(ruta_db or os.environ.get("FERRO_DB", "ferro2.db")).resolve())
 
     class Manejador(BaseHTTPRequestHandler):
         server_version, sys_version, timeout = f"FerroGestion/{VERSION}", "", 30

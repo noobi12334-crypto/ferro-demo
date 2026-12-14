@@ -104,7 +104,8 @@ async function pintar() {
   const nombre = vista && vista.id.split(".")[1];
   const propias = modulo.acciones.filter(a => {
     if (modulo.id !== "catalogos") return a.id !== "seguridad.mi_clave";
-    return nombre && a.vista.endsWith("_" + nombre) && ["nuevo_" + nombre, "importar_" + nombre].includes(a.vista);
+    // en catálogos, cada pestaña muestra su alta, su importación y sus acciones extra («<pestaña>__<acción>»)
+    return nombre && (["nuevo_" + nombre, "importar_" + nombre].includes(a.vista) || a.vista.startsWith(nombre + "__"));
   });
   $("#acciones").replaceChildren(...propias.map(a => h("button", { class: "principal", onclick: () => abrir(a.id) }, a.titulo)));
   $("#nota").textContent = vista ? vista.nota : "";

@@ -25,6 +25,20 @@ No calcula jornadas ni descansos mínimos, y no incluye asistencia ni nómina. S
 Administrador. Las personas de demostración son ficticias; antes de capturar datos reales hay que definir con el
 área jurídica el aviso de privacidad y el resguardo de la base.
 
+## Respaldos
+
+Mientras el programa está abierto se hace una copia automática de la base cada 24 horas (y una al abrirlo, si la última
+tiene más de un día). Se guardan las últimas 30 en la carpeta `respaldos`, junto a `ferro2.db`. En **Utilerías → Respaldos**
+el Administrador puede hacer una copia en ese momento o restaurar una anterior; antes de restaurar se guarda una copia de
+los datos actuales. Las copias quedan en la misma computadora: para protegerse de una falla del disco, copia la carpeta
+`respaldos` a otro lugar de vez en cuando.
+
+## Alertas en el Inicio
+
+El Inicio muestra lo que requiere atención, según el puesto: habilitaciones vencidas o por vencer (Jefe de Patio y
+Administrador), retenciones con más de 3 días, carros que pasaron sus días libres, movimientos programados sin confirmar
+por más de 12 horas y, para el Administrador, si falta un respaldo reciente. Cada alerta lleva a la pantalla donde se atiende.
+
 ## Ayuda dentro del programa
 
 - **Inicio:** tarjetas con las tareas más comunes, según el puesto, y el estado del patio.
@@ -88,10 +102,27 @@ usuarios que no se usen. La base se guarda en `ferro2.db`; al borrarla se vuelve
 
 Toda tabla se puede buscar, imprimir y exportar a CSV para Excel.
 
+## Red de Tren Maya: tramos, terminales y clientes
+
+En **Catálogos → Tramos y ramales**, el botón «Cargar tramos y terminales de Tren Maya» agrega los tramos 1 a 7, los ramales
+Poxilá – Progreso y Poxilá – Mérida, y las cinco terminales de carga anunciadas: Palenque (enlace con la Línea FA del
+Interoceánico), Poxilá, Progreso (combustibles y carga portuaria), Cancún y Chetumal. No toca lo que ya exista con el
+mismo código. Se tomó de comunicados públicos del Gobierno de México y de Proyectos México (2025-2026): los kilómetros,
+municipios y qué tramos llevan carga son preliminares y deben confirmarse con el área de operación. Después hay que
+agregar las vías de cada terminal en la pestaña «Vías».
+
+- **Estaciones y terminales:** tipo (terminal de carga, intermodal, de combustibles, patio, taller, conexión, puerto),
+  tramo, kilómetro, municipio, qué maneja y si está en operación.
+- **Clientes:** RFC (se valida), sector (combustibles, construcción, agroindustria, hotelería y turismo, comercio,
+  manufactura, logística, gobierno), contacto, teléfono y correo. El CIF se conserva para EDI.
+- **Vías:** nuevos tipos «Descarga de combustibles» y «Patio de contenedores».
+
+Una base de una versión anterior se actualiza sola al abrir el programa, sin perder lo capturado.
+
 ## Cargar datos reales
 
 - **Catálogos:** en cada pestaña de Catálogos usa «Importar CSV». El primer renglón lleva los nombres de columna.
-  Orden sugerido: estaciones, clientes, vías, ferrocarriles, mercancías. Si un renglón falla, no se importa nada.
+  Orden sugerido: tramos, estaciones, clientes, vías, ferrocarriles, mercancías. En estaciones, la columna `tramo` lleva el código del tramo (por ejemplo T4). Si un renglón falla, no se importa nada.
 - **Códigos de condición de envío:** desde tu copia del directorio:
   `python3 herramientas/importar_condiciones.py directorio.docx`
 
@@ -144,8 +175,15 @@ como referencia para construir un sustituto.
 
 ## Pruebas
 
-Solo para desarrollo (necesitan pytest):
+Solo para desarrollo. La primera vez crea un entorno aparte con pytest:
 
 ```
-python3 -m pytest
+python3 -m venv .venv
+.venv/bin/pip install -r requirements-pruebas.txt
+```
+
+Después, para correrlas:
+
+```
+.venv/bin/python -m pytest
 ```

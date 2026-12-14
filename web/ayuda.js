@@ -66,12 +66,15 @@ async function irA(d) {
 
 /* ---------- pantalla de inicio ---------- */
 async function pintarInicio(turno) {
-  const d = await api("vista/patio.inventario");
+  const [d, a] = await Promise.all([api("vista/patio.inventario"), api("alertas").catch(() => ({ alertas: [] }))]);
   if (turno !== pintado) return;
   $("#resumen").replaceChildren(...d.resumen.map(([n, v]) => h("button", { class: "tarjeta dato" + (v && ["Mal orden", "Con retención"].includes(n) ? " atencion" : ""),
     onclick: () => irA(n === "Con retención" ? { modulo: "retenciones", vista: "retenciones.activas" } : { modulo: "patio", vista: "patio.inventario" }) },
     h("b", {}, String(v)), n)));
   $("#contenido").replaceChildren(
+    a.alertas.length ? h("section", { class: "alertas", "aria-label": "Requiere atención" }, h("h2", {}, "Requiere atención"),
+      a.alertas.map(x => h("button", { class: "alerta " + x.nivel, onclick: () => irA(x.ir) },
+        h("span", { class: "punto", "aria-hidden": "true" }), h("span", {}, x.texto), h("span", { class: "ir", "aria-hidden": "true" }, "›")))) : null,
     h("h2", {}, "¿Qué quieres hacer?"),
     h("div", { class: "tareas" }, ayuda.tareas.filter(t => t.tarjeta && t.permitida).map(t =>
       h("button", { class: "tarea", "data-tarea": t.id, onclick: () => irA(t) }, dibujo(t.tarjeta.icono),

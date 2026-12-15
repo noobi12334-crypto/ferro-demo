@@ -45,12 +45,39 @@ por más de 12 horas y, para el Administrador, si falta un respaldo reciente. Ca
 - **Recorrido y consejos:** un recorrido la primera vez, y una ventana de consejos por sección (botón «Consejos»).
   La apertura automática se puede desactivar en la misma ventana.
 - **Asistente (botón «¿Dudas?»):** responde cómo hacer algo, qué significa una palabra, dónde está un carro y
-  cuántos hay. No es IA generativa: busca en `app/ayuda_textos.py`, no envía nada fuera del equipo, no cambia datos
-  ni autoriza movimientos, y si no sabe lo dice. Puede no entender algunas formas de preguntar.
+  cuántos hay. El asistente local no es IA generativa: busca en `app/ayuda_textos.py`, no envía nada fuera del equipo, no cambia datos
+  ni autoriza movimientos, y si no sabe lo dice. Puede no entender algunas formas de preguntar. Si el Administrador
+  activa el asistente de IA (ver abajo), «¿Dudas?» responde con IA.
 - **Letra grande** y **modo oscuro**.
 
 Los textos de ayuda se escribieron a partir de lo que hace este programa; conviene que los revise el personal
 de operación antes de usarlos para capacitar.
+
+## Asistente de IA (opcional, viene apagado)
+
+Con él, el botón «¿Dudas?» responde con IA (Claude, de Anthropic): entiende preguntas con tus palabras, consulta carros,
+trenes, guías, retenciones, terminales, clientes y reportes, y si quieres registrar algo deja **el formulario lleno para
+que lo revises**; nada se registra hasta que presionas «Aceptar». Si no hay internet o cuenta, responde el asistente local.
+
+**Qué sale de la computadora:** la pregunta y los datos de operación que la IA consulta se envían a Anthropic por
+internet. Nunca se envían el control de personal, los usuarios, la bitácora, las utilerías, quién registró cada
+movimiento ni los datos de contacto de los clientes. Cada pregunta queda en la bitácora (`ia_consulta`). Antes de usarlo
+con datos reales, confírmalo con el área jurídica y de informática.
+
+**Para activarlo:**
+
+1. Instala el paquete (una vez): `python3 -m pip install anthropic`
+2. Da a esta computadora una cuenta de Anthropic (cuenta de la Consola de desarrolladores, distinta de claude.ai), con
+   saldo: inicia sesión con `ant auth login`, o crea una clave de API en https://platform.claude.com/keys/api-keys y
+   guárdala en la variable `FERRO_ANTHROPIC_KEY` (solo la usa este programa). En la Terminal, sin que la clave quede en
+   el historial:
+   `read -s "k?Pega la clave: " && echo "export FERRO_ANTHROPIC_KEY='$k'" >> ~/.zshrc && unset k`
+   Después cierra la Terminal y abre una nueva.
+3. Abre FerroGestión y, como Administrador, en **Seguridad y bitácora** usa «Asistente de IA», marca la casilla y
+   escribe el motivo. Vuelve a cargar la página. Para apagarlo, desmárcala.
+
+Usa el modelo Claude Opus 5.5 con esfuerzo bajo (respuestas rápidas). El costo depende del uso; se cobra a la cuenta de
+Anthropic. Se ajusta en `app/ia.py` (`MODELO`, `ESFUERZO`).
 
 ## Usarlo desde un teléfono Android
 
@@ -161,7 +188,7 @@ Confírmalas con el socio antes de certificar:
 
 - **No transmite nada.** Los EDI salientes son archivos de prueba (ISA15 = T). No hay conexión VAN, FTP ni AS2.
 - No genera 404, 410, 424, 426 ni 824: faltan sus guías de implementación.
-- No incluye car hire ni TRAIN II, factura fiscal, lectores AEI ni asistente de IA.
+- No incluye car hire ni TRAIN II, factura fiscal ni lectores AEI. El asistente de IA es opcional y viene apagado.
 - No sustituye señalización, enclavamientos ni las autorizaciones de circulación y maniobra.
 - Es un prototipo: usa SQLite y un solo servidor. Faltan PostgreSQL, HTTPS, doble factor, respaldos y una revisión
   de seguridad antes de producción. El diseño objetivo sigue siendo React, FastAPI y PostgreSQL/PostGIS.

@@ -163,21 +163,46 @@ function burbuja(quien, ...hijos) {
 }
 function reiniciarChat() {
   chatIniciado = false; $("#chat-mensajes").replaceChildren(); cerrarChat();
+  if (menu?.ia) api("ia/reiniciar", {}).catch(() => {});
 }
 function abrirChat() {
   $("#chat").hidden = false; $("#ayuda-btn").hidden = true;
   if (!chatIniciado) {
     chatIniciado = true;
-    burbuja("bot", h("p", {}, "Hola. Pregúntame cómo hacer algo, qué significa una palabra o dónde está un carro."), fichas(PRIMERAS));
+    burbuja("bot", menu?.ia
+      ? [h("p", {}, "Hola. Soy el asistente con IA: pregúntame con tus palabras sobre carros, trenes, retenciones, terminales o cómo hacer algo. "
+          + "Si quieres registrar algo, te dejo el formulario listo para que lo revises."),
+         h("p", { class: "nota" }, "Tus preguntas y los datos de operación que consulto se envían a un servicio de IA por internet. "
+          + "No veo datos del personal. Puedo equivocarme: revisa antes de aceptar.")]
+      : h("p", {}, "Hola. Pregúntame cómo hacer algo, qué significa una palabra o dónde está un carro."), fichas(PRIMERAS));
   }
   $("#chat-texto").focus();
 }
 function cerrarChat() { $("#chat").hidden = true; $("#ayuda-btn").hidden = false; }
 
+async function preguntarIA(texto) {
+  const espera = burbuja("bot", h("p", { class: "nota" }, "Pensando…"));
+  const campo = $("#chat-texto"); campo.disabled = true;
+  try {
+    const r = await api("ia", { pregunta: texto, pantalla: pantallaActual() });
+    espera.remove();
+    const b = burbuja("bot ia", h("small", { class: "sello" }, "IA"), r.texto.split(/\n{2,}/).map(t => h("p", {}, t)),
+      r.propuestas.length ? h("div", { class: "fichas" }, r.propuestas.map(x => h("button", { type: "button", class: "principal",
+        title: x.explicacion, onclick: () => { cerrarChat(); abrir(x.accion, x.fijos, x.previos); } }, "Revisar: " + x.titulo))) : null,
+      r.propuestas.length ? h("p", { class: "nota" }, "Se abre el formulario lleno; nada se registra hasta que presiones «Aceptar».") : null);
+    b.scrollIntoView({ block: "nearest" });
+    return !r.error;
+  } catch (e) {
+    espera.remove(); burbuja("bot", h("p", {}, e.message));
+    return false;
+  } finally { campo.disabled = false; campo.focus(); }
+}
+
 async function preguntar(texto) {
   texto = texto.trim();
   if (!texto) return;
   burbuja("yo", texto);
+  if (menu?.ia && await preguntarIA(texto)) return;     // si la IA no responde, contesta el asistente local
   try {
     const r = await api("asistente", { pregunta: texto, pantalla: pantallaActual() });
     const b = burbuja("bot",

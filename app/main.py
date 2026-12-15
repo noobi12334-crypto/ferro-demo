@@ -8,6 +8,7 @@ from urllib.parse import parse_qs, unquote, urlsplit
 from . import VERSION, db, nucleo
 from . import patio, comercial, intermodal, edi, reglas, catalogos, utilerias, seguridad, reportes, personal   # registran vistas y acciones
 from . import asistente, alertas, respaldos
+from . import ia                    # después de los módulos: lee sus vistas y acciones
 from .nucleo import ReglaError, ACCIONES, VISTAS, FUENTES, MODULOS, puede, exigir
 
 WEB = Path(__file__).resolve().parent.parent / "web"
@@ -33,6 +34,7 @@ def _campo(con, c):
 class Aplicacion:
     def __init__(self, ruta_db=None, clave_demo=None):
         self.ruta_db, self.sesiones, self.intentos = ruta_db, {}, {}
+        self.conversaciones = {}         # token de sesión -> mensajes con la IA (se pierden al cerrar el programa)
         clave = clave_demo or os.environ.get("FERRO_CLAVE_DEMO") or secrets.token_urlsafe(9)
         self.clave_inicial = clave
         con = db.conectar(ruta_db)
@@ -65,6 +67,7 @@ class Aplicacion:
 
     def salir(self, con, u, b, pet):
         self.sesiones.pop(pet["token"], None)
+        self.conversaciones.pop(pet["token"], None)
         return {"ok": True}
 
     def menu(self, con, u, b, pet):
@@ -78,7 +81,7 @@ class Aplicacion:
             if vistas or accs:
                 mods.append({"id": mid, "titulo": titulo, "vistas": vistas, "acciones": accs})
         return {"usuario": u["nombre"], "rol": nucleo.ROLES.get(u["rol"], u["rol"]), "modulos": mods,
-                "ferrocarril": nucleo.parametro(con, "ferrocarril_nombre")}
+                "ferrocarril": nucleo.parametro(con, "ferrocarril_nombre"), "ia": ia.activa(con)}
 
     def formulario(self, con, u, b, pet):
         a = ACCIONES.get(pet["param"])
@@ -125,6 +128,16 @@ class Aplicacion:
     def avisos(self, con, u, b, pet):
         return {"alertas": alertas.alertas(con, u)}
 
+    def preguntar_ia(self, con, u, b, pet):
+        historia = self.conversaciones.get(pet["token"])
+        if historia is None or len(historia) > ia.MAX_MENSAJES:
+            historia = self.conversaciones[pet["token"]] = []
+        return ia.responder(con, u, b.get("pregunta"), str(b.get("pantalla", ""))[:60], historia)
+
+    def reiniciar_ia(self, con, u, b, pet):
+        self.conversaciones.pop(pet["token"], None)
+        return {"ok": True}
+
     def mensaje(self, con, u, b, pet):
         exigir(u, "edi")
         return edi.detalle(con, int(pet["param"]))
@@ -132,7 +145,8 @@ class Aplicacion:
     def resolver(self, metodo, ruta):
         fijas = {("POST", "/api/entrar"): (self.entrar, True), ("POST", "/api/salir"): (self.salir, False),
                  ("GET", "/api/menu"): (self.menu, False), ("GET", "/api/patio"): (self.patio_grafico, False),
-                 ("GET", "/api/ayuda"): (self.ayuda, False), ("GET", "/api/alertas"): (self.avisos, False), ("POST", "/api/asistente"): (self.preguntar, False)}
+                 ("GET", "/api/ayuda"): (self.ayuda, False), ("GET", "/api/alertas"): (self.avisos, False), ("POST", "/api/asistente"): (self.preguntar, False),
+                 ("POST", "/api/ia"): (self.preguntar_ia, False), ("POST", "/api/ia/reiniciar"): (self.reiniciar_ia, False)}
         if (metodo, ruta) in fijas:
             return (*fijas[(metodo, ruta)], "")
         for m, prefijo, fn in (("GET", "/api/formulario/", self.formulario), ("GET", "/api/vista/", self.ver),

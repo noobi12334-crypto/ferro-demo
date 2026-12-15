@@ -87,5 +87,17 @@ def test_base_anterior_se_actualiza_sin_perder_datos(tmp_path):
     assert c.execute("SELECT COUNT(*) FROM carro").fetchone()[0] == antes
     assert {"tipo", "tramo_id", "km"} <= {r["name"] for r in c.execute("PRAGMA table_info(estacion)")}
     assert {"rfc", "sector"} <= {r["name"] for r in c.execute("PRAGMA table_info(cliente)")}
-    assert {r["tipo"] for r in c.execute("SELECT tipo FROM estacion WHERE intercambio=1")} <= {"conexion"}
+    c.close()
+
+def test_base_sin_red_marca_sus_intercambios(tmp_path):
+    """Simula una base de antes de esta versión: sin tramos ni columnas nuevas."""
+    c = db.conectar(tmp_path / "vieja.db")
+    db.inicializar(c, "x")
+    for tabla, columnas in db.COLUMNAS_RED.items():
+        for nombre, _ in columnas:
+            c.execute(f"ALTER TABLE {tabla} DROP COLUMN {nombre}")
+    c.execute("DROP TABLE tramo")
+    db.inicializar(c, "x")
+    assert uno(c, "SELECT tipo FROM estacion WHERE codigo='ENL'")["tipo"] == "conexion"
+    assert uno(c, "SELECT tipo FROM estacion WHERE codigo='NTE'")["tipo"] == "estacion"
     c.close()

@@ -83,3 +83,4 @@ h3{font-size:15px;margin:12px 0 4px}.grande-texto{font-size:18px}
 .alerta{display:flex;gap:10px;align-items:center;text-align:left;border-left:4px solid #b97809}
 .alerta.alta{border-left-color:#c0392b}.alerta .punto{width:10px;height:10px;border-radius:50%;background:#b97809;flex:none}
 .alerta.alta .punto{background:#c0392b}.alerta span:nth-child(2){flex:1}.alerta .ir{color:var(--suave);font-size:20px}
+.burbuja.ia .sello{display:inline-block;font-size:11px;font-weight:700;letter-spacing:.05em;padding:1px 6px;border-radius:6px;background:var(--acento);color:#fff}

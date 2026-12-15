@@ -7,7 +7,7 @@ from urllib.parse import parse_qs, unquote, urlsplit
 
 from . import VERSION, db, nucleo
 from . import patio, comercial, intermodal, edi, reglas, catalogos, utilerias, seguridad, reportes, personal   # registran vistas y acciones
-from . import asistente, alertas, respaldos, red, historial, toneladas
+from . import asistente, alertas, respaldos, red, historial, toneladas, inspeccion
 from . import ia                    # después de los módulos: lee sus vistas y acciones
 from .nucleo import ReglaError, ACCIONES, VISTAS, FUENTES, MODULOS, puede, exigir
 
@@ -139,6 +139,15 @@ class Aplicacion:
         self.conversaciones.pop(pet["token"], None)
         return {"ok": True}
 
+    def foto(self, con, u, b, pet):
+        exigir(u, "ver")
+        try:
+            ident = int(pet["param"])
+        except ValueError:
+            raise ReglaError("Foto inexistente.", 404)
+        datos, tipo = inspeccion.foto(con, ident)
+        return Respuesta(datos, tipo=tipo)
+
     def mensaje(self, con, u, b, pet):
         exigir(u, "edi")
         return edi.detalle(con, int(pet["param"]))
@@ -151,7 +160,8 @@ class Aplicacion:
         if (metodo, ruta) in fijas:
             return (*fijas[(metodo, ruta)], "")
         for m, prefijo, fn in (("GET", "/api/formulario/", self.formulario), ("GET", "/api/vista/", self.ver),
-                               ("POST", "/api/accion/", self.hacer), ("GET", "/api/edi/", self.mensaje)):
+                               ("POST", "/api/accion/", self.hacer), ("GET", "/api/edi/", self.mensaje),
+                               ("GET", "/api/foto/", self.foto)):
             if metodo == m and ruta.startswith(prefijo) and len(ruta) > len(prefijo):
                 return fn, False, ruta[len(prefijo):]
         return None
@@ -255,7 +265,7 @@ def crear_servidor(ruta_db=None, clave_demo=None, puerto=8000, red=False, respal
         def _enviar(self, r):
             self.send_response(r.estado)
             for k, v in [("Content-Type", r.tipo), ("Content-Length", str(len(r.cuerpo))), ("Cache-Control", "no-store"),
-                         ("Content-Security-Policy", "default-src 'self'; frame-ancestors 'none'"),
+                         ("Content-Security-Policy", "default-src 'self'; img-src 'self' blob:; frame-ancestors 'none'"),
                          ("X-Content-Type-Options", "nosniff"), *r.cabeceras]:
                 self.send_header(k, v)
             self.end_headers()

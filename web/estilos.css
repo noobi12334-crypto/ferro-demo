@@ -98,3 +98,17 @@ h3{font-size:15px;margin:12px 0 4px}.grande-texto{font-size:18px}
 .mapa-red .atencion .estado{fill:#b97809;font-weight:600}.mapa-red .atencion .punto{fill:#b97809}
 .mapa-red .pista{fill:var(--borde)}.mapa-red .lleno{fill:var(--acento)}.mapa-red .chico{font-size:15px;fill:var(--suave)}
 .mapa-red .leyenda text{font-size:15px;fill:var(--suave)}
+.campo-punto>span:first-child{font-weight:600}
+.punto-revision{display:flex;gap:6px;margin-top:4px}
+.punto-revision label{flex:1;margin:0}.punto-revision input{position:absolute;opacity:0;pointer-events:none}
+.punto-revision span{display:block;text-align:center;padding:12px 6px;border:1.5px solid var(--borde);border-radius:10px;background:var(--panel);cursor:pointer;font-weight:600;min-height:44px}
+.punto-revision input:focus-visible+span{outline:3px solid var(--acento);outline-offset:2px}
+.punto-revision .opcion-bien input:checked+span{background:var(--acento);border-color:var(--acento);color:#fff}
+.punto-revision .opcion-falla input:checked+span{background:#b3362b;border-color:#b3362b;color:#fff}
+.punto-revision .opcion-na input:checked+span{background:var(--suave);border-color:var(--suave);color:#fff}
+.sin-ver{display:none}.fotos button{min-height:44px}
+.fotos-previas{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.foto-previa{position:relative}.foto-previa img{width:96px;height:96px;object-fit:cover;border-radius:8px;border:1px solid var(--borde)}
+.foto-previa button{position:absolute;top:-8px;right:-8px;width:28px;height:28px;padding:0;border-radius:50%}
+.miniaturas{display:flex;gap:4px}.miniaturas img{width:48px;height:48px;object-fit:cover;border-radius:6px;border:1px solid var(--borde)}
+.campos div.ancho{grid-column:1/-1;display:grid;gap:4px;font-size:13px}.punto-revision label{position:relative;display:block}

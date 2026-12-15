@@ -159,6 +159,17 @@ conserva sus estaciones; ahí la red se agrega con el botón.
   con autorización de Tren Maya.
 - La pantalla de entrada siempre dice que es un prototipo con datos ficticios.
 
+## Inspección desde el teléfono
+
+**Patio → Inspeccionar un carro** (también desde la vista gráfica: toca el carro → «Inspeccionar») abre una lista de
+revisión con botones grandes: frenos y mangueras, ruedas y ejes, enganches, estructura, puertas y válvulas, sellos,
+placas de peligrosos y fugas. En cada punto se toca Bien, Falla o No aplica, y se pueden tomar hasta 3 fotos con la
+cámara: el teléfono las reduce antes de enviarlas y se guardan dentro de la base, así que viajan en los respaldos.
+Si algún punto tiene falla hay que describirla, y el carro queda en **mal orden** con su retención hasta que se
+repare. Sin fallas, se quita la «inspección pendiente». **Patio → Inspecciones** lista todas, con sus fotos en
+miniatura (al tocarlas se ven en grande); las fotos solo se ven con sesión iniciada. Para usarlo en el teléfono, ver
+«Usarlo desde un teléfono Android».
+
 ## Toneladas-kilómetro
 
 **Reportes → Toneladas-kilómetro** multiplica las toneladas de cada guía cargada (no anulada ni en borrador) por los

@@ -140,7 +140,7 @@ def limpiar(campos, datos):
                     raise ValueError
             else:
                 v = str(v)
-                if len(v) > (500_000 if c["tipo"] == "area" else 300):
+                if len(v) > {"area": 500_000, "foto": 1_400_000}.get(c["tipo"], 300):
                     raise ReglaError(f"Demasiado largo: {c['titulo']}.", 400)
         except (ValueError, TypeError):
             raise ReglaError(f"Valor no válido en: {c['titulo']}.", 400)

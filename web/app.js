@@ -3,7 +3,7 @@ const $ = s => document.querySelector(s);
 let menu = null, modulo = null, vista = null, filtros = {}, estacion = "", carroSel = null, pintado = 0;
 
 function h(tag, props = {}, ...hijos) {      // crea elementos sin interpretar HTML (evita XSS)
-  const svg = ["svg", "g", "rect", "text", "line", "title", "circle", "path"].includes(tag);
+  const svg = ["svg", "g", "rect", "text", "line", "title", "circle", "path"].includes(tag);   // (canvas y demás: HTML)
   const e = svg ? document.createElementNS("http://www.w3.org/2000/svg", tag) : document.createElement(tag);
   for (const [k, v] of Object.entries(props)) {
     if (k.startsWith("on")) e[k] = v; else if (v !== false && v !== null && v !== undefined) e.setAttribute(k, v === true ? "" : v);
@@ -28,6 +28,9 @@ async function api(ruta, cuerpo) {
 /* ---------- formularios ---------- */
 function control(c, valor) {
   const base = { name: c.nombre, id: "f_" + c.nombre };
+  if (c.tipo === "punto") return h("div", { class: "punto-revision", role: "radiogroup", "aria-label": c.titulo },
+    c.opciones.map(([v, t]) => h("label", { class: "opcion-" + v }, h("input", { type: "radio", name: c.nombre, value: v, checked: valor === v }), h("span", {}, t))));
+  if (c.tipo === "foto") return controlFotos(c);
   if (c.opciones) {
     const s = h("select", base, h("option", { value: "" }, "—"), c.opciones.map(o => h("option", { value: o[0] }, o[1])));
     if (valor !== undefined && valor !== null) s.value = String(valor);
@@ -45,7 +48,8 @@ async function abrir(clave, fijos = {}, previos = {}) {
   const campos = f.campos.filter(c => c.valor !== "oculto").map(c => {
     const v = previos[c.nombre] !== undefined ? previos[c.nombre] : c.valor;
     const pista = c.tipo === "casilla" ? null : pistaDe(clave, c.nombre);
-    return h("label", { class: c.tipo === "casilla" ? "casilla" : c.tipo === "area" ? "ancho" : "" },
+    const grupo = c.tipo === "punto" || c.tipo === "foto";      // varios controles: no van dentro de un <label>
+    return h(grupo ? "div" : "label", { class: c.tipo === "casilla" ? "casilla" : c.tipo === "area" || grupo ? "ancho campo-" + c.tipo : "" },
       h("span", {}, c.titulo + (c.req ? " *" : "")), control(c, v), pista ? h("small", { class: "pista" }, pista) : null);
   });
   const form = $("#formulario");
@@ -71,6 +75,38 @@ async function abrir(clave, fijos = {}, previos = {}) {
   $("#dialogo").showModal();
 }
 
+/* Fotos desde la cámara del teléfono: se reducen a 1280 px en JPEG antes de enviarlas. */
+function controlFotos(c) {
+  const MAX = 3, guardadas = [];
+  const oculto = h("input", { type: "hidden", name: c.nombre, value: "" });
+  const vistas = h("div", { class: "fotos-previas" });
+  const archivo = h("input", { type: "file", accept: "image/*", capture: "environment", multiple: true, class: "sin-ver", id: "f_" + c.nombre });
+  const boton = h("button", { type: "button", onclick: () => archivo.click() }, "📷 Tomar o elegir foto");
+  const estado = h("small", { class: "pista" }, `Hasta ${MAX} fotos.`);
+  const pintar = () => {
+    oculto.value = guardadas.length ? JSON.stringify(guardadas.map(g => g.datos)) : "";
+    vistas.replaceChildren(...guardadas.map((g, i) => h("div", { class: "foto-previa" }, h("img", { src: g.url, alt: `Foto ${i + 1}` }),
+      h("button", { type: "button", "aria-label": `Quitar foto ${i + 1}`, onclick: () => { URL.revokeObjectURL(g.url); guardadas.splice(i, 1); pintar(); } }, "✕"))));
+    boton.disabled = guardadas.length >= MAX;
+    estado.textContent = guardadas.length >= MAX ? `Ya tienes ${MAX} fotos.` : `Hasta ${MAX} fotos.`;
+  };
+  archivo.onchange = async () => {
+    for (const f of [...archivo.files].slice(0, MAX - guardadas.length)) {
+      estado.textContent = "Preparando la foto…";
+      try {
+        const img = await createImageBitmap(f), k = Math.min(1, 1280 / Math.max(img.width, img.height));
+        const lienzo = h("canvas", { width: Math.round(img.width * k), height: Math.round(img.height * k) });
+        lienzo.getContext("2d").drawImage(img, 0, 0, lienzo.width, lienzo.height);
+        const blob = await new Promise(r => lienzo.toBlob(r, "image/jpeg", 0.72));
+        const datos = await new Promise((ok, mal) => { const l = new FileReader(); l.onload = () => ok(l.result); l.onerror = mal; l.readAsDataURL(blob); });
+        guardadas.push({ datos, url: URL.createObjectURL(blob) });
+      } catch { avisar("No se pudo leer esa foto. Intenta tomarla otra vez.", true); }
+    }
+    archivo.value = ""; pintar();
+  };
+  return h("div", { class: "fotos" }, oculto, archivo, boton, estado, vistas);
+}
+
 /* ---------- tablas ---------- */
 const COLUMNAS = { "L/V": "Carga", "Pos.": "Posición", "AAR": "Tipo AAR", "Sec.": "Orden en el tren" };
 function tabla(columnas, filas, botones) {
@@ -78,7 +114,10 @@ function tabla(columnas, filas, botones) {
     h("p", {}, "Quita los filtros, o usa un botón verde (si lo hay) para registrar algo nuevo."));
   return h("div", { class: "tabla" }, h("table", {},
     h("thead", {}, h("tr", {}, columnas.map(c => h("th", {}, COLUMNAS[c] || c)), botones ? h("th", { class: "no-imprimir" }, "Acciones") : null)),
-    h("tbody", {}, filas.map(f => h("tr", {}, columnas.map(c => h("td", {}, String(f[c] ?? ""))),
+    h("tbody", {}, filas.map(f => h("tr", {}, columnas.map(c => h("td", {}, c === "Fotos" && f._fotos?.length
+        ? h("div", { class: "miniaturas" }, f._fotos.map(id => h("a", { href: `/api/foto/${id}`, target: "_blank", rel: "noopener" },
+            h("img", { src: `/api/foto/${id}`, alt: "Foto de la inspección", loading: "lazy" }))))
+        : String(f[c] ?? ""))),
       botones ? h("td", { class: "no-imprimir" }, h("div", { class: "botones" }, botones(f))) : null)))));
 }
 function botonesFila(f) {
@@ -202,6 +241,7 @@ async function pintarPatio(turno) {
         c.mal_orden ? acc("Liberar mal orden", "patio.mo_liberar", { id: c.id }) : acc("Marcar mal orden", "patio.mal_orden", { id: c.id }),
         acc(c.cargado ? "Registrar descarga" : "Registrar carga", c.cargado ? "patio.descargar" : "patio.cargar", { id: c.id }),
         acc("Liberación del cliente", "patio.liberacion", { id: c.id }),
+        acc("Inspeccionar (lista y fotos)", "patio.inspeccionar", {}, { carro_id: c.id }),
         h("button", { onclick: () => irA({ modulo: "patio", vista: "patio.historial", filtros: { equipo: `${c.inicial} ${c.numero}` } }) }, "Ver su historial")));
   };
   const vias = d.vias.map(v => {

@@ -11,7 +11,7 @@ from datetime import datetime
 
 from . import nucleo
 # registran sus pantallas y acciones; deben estar cargados antes de armar la lista de lo que la IA puede consultar
-from . import patio, comercial, intermodal, edi, reglas, catalogos, reportes, personal, utilerias, seguridad, red, historial, toneladas  # noqa: F401
+from . import patio, comercial, intermodal, edi, reglas, catalogos, reportes, personal, utilerias, seguridad, red, historial, toneladas, inspeccion  # noqa: F401
 from .asistente import _carros_mencionados, _estado_carro
 from .ayuda_textos import PANTALLAS, TAREAS, TERMINOS
 from .nucleo import ACCIONES, FUENTES, VISTAS, C, ReglaError, accion, parametro, puede
@@ -27,7 +27,7 @@ MAX_RONDAS = 6                         # consultas de la IA por pregunta
 MAX_FILAS = 40                         # renglones que se le mandan por consulta
 MAX_MENSAJES = 60                      # al pasar esto se empieza una conversación nueva
 MODULOS_FUERA = {"personal", "seguridad", "utilerias"}          # datos de personas, usuarios y correcciones
-COLUMNAS_FUERA = {"Registró", "Confirmó", "Por", "Usuario", "Persona de contacto", "Teléfono", "Correo"}
+COLUMNAS_FUERA = {"Registró", "Confirmó", "Por", "Usuario", "Inspeccionó", "Persona de contacto", "Teléfono", "Correo"}
 
 log = logging.getLogger("ferro")
 

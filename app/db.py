@@ -147,6 +147,10 @@ CREATE TABLE IF NOT EXISTS tramo(id INTEGER PRIMARY KEY, codigo TEXT UNIQUE NOT 
   origen TEXT, destino TEXT, km_inicio REAL, km_fin REAL, carga INTEGER NOT NULL DEFAULT 1);
 CREATE TABLE IF NOT EXISTS distancia(id INTEGER PRIMARY KEY, origen_id INTEGER NOT NULL REFERENCES estacion(id),
   destino_id INTEGER NOT NULL REFERENCES estacion(id), km REAL NOT NULL CHECK(km>0), nota TEXT, UNIQUE(origen_id,destino_id));
+CREATE TABLE IF NOT EXISTS inspeccion(id INTEGER PRIMARY KEY, carro_id INTEGER NOT NULL REFERENCES carro(id), tipo TEXT NOT NULL,
+  resultado TEXT NOT NULL, puntos TEXT NOT NULL, nota TEXT, via_id INTEGER REFERENCES via(id), creada_por TEXT NOT NULL, creada_en TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS inspeccion_foto(id INTEGER PRIMARY KEY, inspeccion_id INTEGER NOT NULL REFERENCES inspeccion(id),
+  tipo TEXT NOT NULL, datos BLOB NOT NULL);
 """
 COLUMNAS_RED = {
     "estacion": [("tipo", "TEXT NOT NULL DEFAULT 'estacion'"), ("tramo_id", "INTEGER REFERENCES tramo(id)"), ("km", "REAL"),

@@ -675,3 +675,8 @@ body.arrastrando, body.arrastrando * { cursor: grabbing !important; user-select:
 .edi-dif tr.cambiado td{background:#f9a8251f}.edi-dif tr.agregado td{background:#2e7d321f}.edi-dif tr.quitado td{background:#c628281f}.edi-dif tr.igual td{color:var(--suave)}
 .edi-dif ul{margin:0;padding-left:18px}
 @media (max-width:1100px){.edi-editor{grid-template-columns:1fr}.edi-editor>section{max-height:none}}
+.practica-aviso{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 14px;color:#3d2a00;font-size:14px;
+  background:repeating-linear-gradient(-45deg,#ffd54f,#ffd54f 14px,#ffe082 14px,#ffe082 28px);border-bottom:2px solid #b8860b}
+.practica-aviso[hidden]{display:none}.practica-aviso button{background:#fffbea;color:#3d2a00}.practica-aviso button.principal{background:#3d2a00;color:#fff;border-color:#3d2a00}
+body.modo-practica #menu-lateral,body.modo-practica .menu-lateral{box-shadow:inset -6px 0 0 #ffd54f}
+body.modo-practica .barra-superior{border-top:6px solid #ffb300}

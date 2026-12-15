@@ -96,7 +96,7 @@ El sistema registra 57 pantallas y 133 operaciones. Por área:
 | 15 | Finanzas | Parcial (demoras y cargos; sin facturación fiscal, que queda fuera de alcance) |
 | 16 | Pizarras operativas | Falta |
 | 17 | Seguridad operativa | Parcial (peligrosos, retenciones, inspección) |
-| 18 | Autocapacitación | Falta |
+| 18 | Autocapacitación | Parcial (simulador con 11 ejercicios que se revisan solos; faltan cursos, exámenes, grupos y QR) |
 | 19 | Inteligencia artificial | Parcial (asistente; falta RAG) |
 | 20 | Reportes y estadísticas | Parcial (sin gráficas ni definición de cada indicador) |
 | 21 | Administración | Hecho (usuarios, catálogos, respaldos, bitácora) |
@@ -167,7 +167,7 @@ Pendiente del MVP:
 - Locomotoras como equipo, y peso y longitud del tren.
 - Pizarras a pantalla completa con rotación.
 - Autocapacitación con banco de preguntas y QR.
-- Simulador con base separada (copia de demostración, nunca la base real).
+- Simulador con base separada (copia de demostración, nunca la base real) (**hecho**).
 - Preferencias por usuario guardadas en la base.
 - Tema institucional opcional.
 
@@ -186,7 +186,7 @@ Las duraciones son en semanas de una persona desarrolladora, con revisión de la
 | E | Locomotoras, peso y longitud del tren | 2 | A | Tren con locomotoras | El consist calcula toneladas y metros |
 | F | Tablero con filtros y frescura | 2 | A | Centro de control | Cada indicador abre su detalle y muestra la hora del dato |
 | G | Pizarras operativas | 2 | F | Pizarras 1080p y 4K | Rotación y legibles a 4 m |
-| H ★ | Simulador con base separada | 3 | B, C, E | Modo entrenamiento | Imposible escribir en la base real desde el simulador |
+| H ★ | Simulador con base separada — **hecho** | 3 | B, C, E | Modo entrenamiento | Imposible escribir en la base real desde el simulador |
 | I | Autocapacitación (cursos, exámenes, QR) | 4 | H | Módulo Capacitación | Resultados por persona y por grupo |
 | J | FerroIA con documentos (RAG y citas) | 4 | Crédito y documentos autorizados | Base de conocimiento | Cada respuesta cita documento y página, o dice «no sé» |
 | K | Logística: calendario, Gantt y CPM | 4 | E | Planeación | Plan y ejecución comparables |

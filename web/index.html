@@ -57,9 +57,16 @@
         <button type="button" id="letra" title="Cambiar el tamaño de la letra" aria-pressed="false">A+</button>
         <button type="button" id="tema" title="Cambiar entre modo día y modo noche" aria-pressed="false">🌙 <span>Noche</span></button>
         <button type="button" id="clave" title="Cambiar mi contraseña">🔑 <span>Clave</span></button>
+        <button type="button" id="practica-btn" title="Entrar al simulador con datos ficticios">🎓 Practicar</button>
         <button type="button" id="salir">Salir</button>
       </div>
     </header>
+    <div id="practica-aviso" class="practica-aviso" role="status" hidden>
+      <b>MODO PRÁCTICA</b> · Datos ficticios en una base solo tuya. Nada de lo que hagas llega a la operación real.
+      <span class="hueco"></span>
+      <button type="button" id="practica-reiniciar">Reiniciar práctica</button>
+      <button type="button" id="practica-salir" class="principal">Salir de práctica</button>
+    </div>
     <div id="pestanas" role="tablist"></div>
     <main>
       <div id="guia"></div>
@@ -96,5 +103,6 @@
 <script src="arrastre.js"></script>
 <script src="documentos.js"></script>
 <script src="edi.js"></script>
+<script src="simulacion.js"></script>
 </body>
 </html>

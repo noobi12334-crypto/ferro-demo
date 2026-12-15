@@ -574,6 +574,7 @@ async function arrancar() {
   reiniciarChat();
   $("#quien").textContent = `${menu.usuario} · ${menu.rol}`; $("#ferro").textContent = menu.ferrocarril;
   pintarMenu(); pintarOpciones();
+  if (typeof pintarPractica === "function") pintarPractica();
   modulo = menu.modulos[0]; vista = null; filtros = {};
   await pintar();
   primeraVez();

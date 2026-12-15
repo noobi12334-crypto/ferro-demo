@@ -7,13 +7,13 @@ from urllib.parse import parse_qs, unquote, urlsplit
 
 from . import VERSION, db, nucleo
 from . import patio, comercial, intermodal, edi, reglas, catalogos, utilerias, seguridad, reportes, personal   # registran vistas y acciones
-from . import asistente, alertas, respaldos, red, historial, toneladas, inspeccion, basculas, documentos
+from . import asistente, alertas, respaldos, red, historial, toneladas, inspeccion, basculas, documentos, simulacion
 from . import ia                    # después de los módulos: lee sus vistas y acciones
 from .nucleo import ReglaError, ACCIONES, VISTAS, FUENTES, MODULOS, puede, exigir
 
 WEB = Path(__file__).resolve().parent.parent / "web"
 ESTATICOS = {"/": ("index.html", "text/html"), "/index.html": ("index.html", "text/html"),
-             "/app.js": ("app.js", "text/javascript"), "/ayuda.js": ("ayuda.js", "text/javascript"), "/opciones.js": ("opciones.js", "text/javascript"), "/arrastre.js": ("arrastre.js", "text/javascript"), "/drawer.js": ("drawer.js", "text/javascript"), "/documentos.js": ("documentos.js", "text/javascript"), "/edi.js": ("edi.js", "text/javascript"), "/estilos.css": ("estilos.css", "text/css"),
+             "/app.js": ("app.js", "text/javascript"), "/ayuda.js": ("ayuda.js", "text/javascript"), "/opciones.js": ("opciones.js", "text/javascript"), "/arrastre.js": ("arrastre.js", "text/javascript"), "/drawer.js": ("drawer.js", "text/javascript"), "/documentos.js": ("documentos.js", "text/javascript"), "/edi.js": ("edi.js", "text/javascript"), "/simulacion.js": ("simulacion.js", "text/javascript"), "/estilos.css": ("estilos.css", "text/css"),
              "/marca.css": ("marca.css", "text/css"), "/logo.png": ("logo.png", "image/png"),
              "/manifest.json": ("manifest.json", "application/manifest+json"),
              "/icono-192.png": ("icono-192.png", "image/png"), "/icono-512.png": ("icono-512.png", "image/png")}
@@ -81,8 +81,30 @@ class Aplicacion:
                     if a["modulo"] == mid and not a["oculta"] and puede(u, a["permiso"])]
             if vistas or accs:
                 mods.append({"id": mid, "titulo": titulo, "vistas": vistas, "acciones": accs})
+        practica = simulacion.es_practica(con)
+        if practica:
+            mods = [m for m in mods if m["id"] not in simulacion.MODULOS_FUERA]
         return {"usuario": u["nombre"], "rol": nucleo.ROLES.get(u["rol"], u["rol"]), "modulos": mods,
-                "ferrocarril": nucleo.parametro(con, "ferrocarril_nombre"), "ia": ia.activa(con)}
+                "ferrocarril": nucleo.parametro(con, "ferrocarril_nombre"), "ia": ia.activa(con), "practica": practica}
+
+    def practica(self, con, u, b, pet):
+        """Entrar, salir o reiniciar el modo práctica. Siempre corre con la base real (para la bitácora)."""
+        sesion = self.sesiones[pet["token"]]
+        que = b.get("accion")
+        if que == "entrar":
+            simulacion.abrir(self.ruta_db, u["nombre"]).close()
+            sesion["practica"] = True
+        elif que == "salir":
+            sesion["practica"] = False
+        elif que == "reiniciar":
+            simulacion.reiniciar(self.ruta_db, u["nombre"])
+            sesion["practica"] = True
+        else:
+            raise ReglaError("Acción desconocida.", 400)
+        self.conversaciones.pop(pet["token"], None)          # la IA no mezcla conversaciones de práctica y reales
+        with nucleo.transaccion(con):
+            nucleo.registrar(con, u["nombre"], f"practica_{que}", {})
+        return {"practica": sesion["practica"]}
 
     def formulario(self, con, u, b, pet):
         a = ACCIONES.get(pet["param"])
@@ -185,7 +207,7 @@ class Aplicacion:
             raise ReglaError("Elige los dos mensajes que quieres comparar.", 400)
 
     def resolver(self, metodo, ruta):
-        fijas = {("POST", "/api/entrar"): (self.entrar, True), ("POST", "/api/salir"): (self.salir, False),
+        fijas = {("POST", "/api/entrar"): (self.entrar, True), ("POST", "/api/practica"): (self.practica, False), ("POST", "/api/salir"): (self.salir, False),
                  ("GET", "/api/menu"): (self.menu, False), ("GET", "/api/edi_comparar"): (self.edi_comparar, False), ("GET", "/api/patio"): (self.patio_grafico, False),
                  ("GET", "/api/buscar"): (self.buscar, False),
                  ("GET", "/api/ayuda"): (self.ayuda, False), ("GET", "/api/alertas"): (self.avisos, False), ("POST", "/api/asistente"): (self.preguntar, False),
@@ -249,6 +271,12 @@ class Aplicacion:
                 usuario = dict(r) if r else None
             if not publico and not usuario:
                 return Respuesta({"error": "Inicia sesión."}, 401)
+            if usuario and sesion.get("practica") and funcion not in (self.practica, self.salir):
+                clave = param if funcion in (self.ver, self.hacer, self.formulario) else ""
+                if clave.split(".", 1)[0] in simulacion.MODULOS_FUERA:
+                    return Respuesta({"error": "Seguridad y Utilerías no se usan en modo práctica: sal de la práctica primero."}, 403)
+                con.close(); con = None
+                con = simulacion.abrir(self.ruta_db, usuario["nombre"])
             r = funcion(con, usuario, cuerpo, pet)
             return r if isinstance(r, Respuesta) else Respuesta(r)
         except ReglaError as e:

@@ -159,6 +159,47 @@ conserva sus estaciones; ahí la red se agrega con el botón.
   con autorización de Tren Maya.
 - La pantalla de entrada siempre dice que es un prototipo con datos ficticios.
 
+## Simulador (modo práctica)
+
+El botón **🎓 Practicar** de la barra de arriba cambia **tu sesión** a una base de práctica que es solo tuya. Mientras
+estés en práctica, se ve una franja amarilla y el nombre dice «PRÁCTICA».
+
+**Cómo se mantiene separada de la base real:**
+- La base de práctica es `simulacion/<base>-<usuario>.db` y se crea con los **datos ficticios de demostración**;
+  nunca es una copia de la base real.
+- El servidor elige la base en cada petición según la sesión, así que lo que haces en práctica no puede escribir en
+  la real. Las demás personas siguen trabajando en la real.
+- En la bitácora real solo queda que entraste, saliste o reiniciaste la práctica.
+- **Seguridad** y **Utilerías** (usuarios, bitácora, respaldos, restauración) no se usan en práctica. Para cambiar
+  tu contraseña, sal de la práctica.
+- El programa solo usa o borra un archivo de esa carpeta si lleva la marca de base de práctica.
+- La carpeta `simulacion/` no se sube a git.
+
+**Ejercicios de práctica** (menú «Simulador»): son 11, y cada uno se hace en tres pasos.
+1. Presiona «Empezar».
+2. Haz lo que indica, en la pantalla que corresponda.
+3. Presiona «Comprobar». El sistema revisa lo que registraste **después** de empezar.
+
+Cubren:
+- mover un carro;
+- formar un tren de salida;
+- recibir un tren de intercambio;
+- atender un 418 con errores;
+- enviar un 418 con autorización;
+- detectar un sobrepeso;
+- poner una restricción;
+- inspeccionar un carro;
+- recibir el turno;
+- entregar el turno;
+- reportar una incidencia.
+
+La lista muestra el avance y el número de intentos.
+
+**Simular la llegada de un tren (418):** un socio ficticio envía un consist con 3 carros nuevos, si quieres con errores
+(un carro repetido y el conteo de segmentos mal). Llega al Centro EDI de tu práctica como cualquier mensaje.
+
+**Reiniciar práctica:** borra tu base de práctica y crea una nueva con los datos iniciales.
+
 ## Centro EDI: editor de tres paneles
 
 Al abrir un mensaje en **Centro EDI → Entrantes y salientes** se ven tres partes lado a lado (en pantallas angostas,

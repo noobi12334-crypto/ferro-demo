@@ -159,6 +159,37 @@ conserva sus estaciones; ahí la red se agrega con el botón.
   con autorización de Tren Maya.
 - La pantalla de entrada siempre dice que es un prototipo con datos ficticios.
 
+## Locomotoras y totales del tren
+
+**Catálogo:** «Camino e intercambios → Locomotoras» (opciones `3.9` a `3.11`). Cada locomotora tiene:
+- iniciales, número y modelo;
+- potencia (HP), peso y longitud;
+- estación donde está;
+- estado: en servicio, en taller o fuera de servicio.
+
+Las bases nuevas traen tres locomotoras **ficticias** de demostración (FDEM 2001 a 2003).
+
+**Asignar a un tren:** en «Trenes y consists», el botón «Locomotora» del tren, o desde la ficha lateral del tren.
+- Solo aparecen las que están en servicio y libres.
+- Debe estar en la estación donde se forma el tren.
+- Una locomotora no puede ir en dos trenes activos.
+- Solo hay una líder por tren; las demás van como auxiliar o de empuje.
+- Si una locomotora va en un tren, primero hay que quitarla antes de mandarla a taller.
+- Al despachar el tren, sus locomotoras salen con él. Al recibir un tren, quedan en la estación de recibo.
+
+**Totales:** la «Composición» de un tren (con su número), su ficha lateral y el consist en Documentación muestran:
+- carros y locomotoras;
+- **metros**;
+- **toneladas brutas**: tara de cada carro, más la carga (peso de la guía o, si no lo hay, el último pesaje), más las
+  locomotoras;
+- **HP por tonelada**.
+
+Si falta un dato (tara, longitud o peso de la carga), el total lleva un `*` y el aviso dice qué carro lo tiene
+incompleto. El programa no inventa el dato.
+
+**Límites:** la longitud y el tonelaje máximos se revisan solo si el administrador los captura en «Límites de longitud y
+tonelaje» (opción `3.12`), porque cada ferrocarril fija los suyos. Si se dejan vacíos, no se revisan.
+
 ## Simulador (modo práctica)
 
 El botón **🎓 Practicar** de la barra de arriba cambia **tu sesión** a una base de práctica que es solo tuya. Mientras

@@ -151,6 +151,7 @@ async function abrirCajonTren(trenId, silencioso = false) {
   const botones = [
     t.estado === "anticipado" ? acc("Recibir intercambio", "trenes.recibir", { id: t.id }, "principal") : null,
     t.estado === "en_formación" ? acc("Entregar / despachar", "trenes.despachar", { id: t.id }, "principal") : null,
+    ["en_formación", "anticipado"].includes(t.estado) ? acc("Asignar locomotora", "trenes.asignar_locomotora", { id: t.id }) : null,
     t.direccion === "salida" ? acc("Generar EDI 418", "edi.generar_418", { id: t.id }) : null,
     ["en_formación", "anticipado"].includes(t.estado) ? acc("Anular tren", "trenes.anular", { id: t.id }, "peligro-btn") : null,
   ].filter(Boolean);
@@ -167,8 +168,20 @@ async function abrirCajonTren(trenId, silencioso = false) {
         h("div", { class: "cajon-datos" },
           h("div", {}, h("span", {}, "Estación"), h("b", {}, t.estacion ? `${t.estacion} · ${t.estacion_nombre}` : "—")),
           h("div", {}, h("span", {}, "Carros en consist"), h("b", { class: "tabular" }, `${d.carros.length} (${d.carros.filter(x => x.cargado).length} cargados)`)),
+          h("div", {}, h("span", {}, "Longitud"), h("b", { class: "tabular" }, `${d.totales.longitud_m.toLocaleString("es-MX")} m${d.totales.parcial ? "*" : ""}`)),
+          h("div", {}, h("span", {}, "Toneladas brutas"), h("b", { class: "tabular" }, `${d.totales.toneladas_brutas.toLocaleString("es-MX")} t${d.totales.parcial ? "*" : ""}`)),
+          h("div", {}, h("span", {}, "HP por tonelada"), h("b", { class: "tabular" }, d.totales.hp_por_t ?? "—")),
           h("div", {}, h("span", {}, "Creado"), h("b", { class: "tabular" }, t.creado_en || "—")),
           h("div", {}, h("span", {}, "ETA"), h("b", { class: "tabular" }, t.eta || "—")))),
+      d.totales.parcial ? h("p", { class: "nota" }, "* Total parcial: " + d.totales.faltan.join("; ")) : null,
+      d.totales.avisos.length ? h("div", { class: "hallazgo" }, d.totales.avisos.join(" ")) : null,
+      h("section", { class: "cajon-bloque" },
+        h("h3", {}, `Locomotoras (${d.totales.lista_locomotoras.length})`),
+        d.totales.lista_locomotoras.length ? h("div", { class: "botones columna" }, d.totales.lista_locomotoras.map(l =>
+          h("div", { class: "fila" }, h("b", {}, l.equipo), h("span", { class: "pista" }, [l.papel, l.modelo, l.hp ? l.hp + " HP" : ""].filter(Boolean).join(" · ")),
+            ["en_formación", "anticipado"].includes(t.estado) && tieneAccion("trenes.asignar_locomotora")
+              ? h("button", { type: "button", onclick: () => abrir("trenes.quitar_locomotora", { id: t.id, locomotora_id: l.id }) }, "Quitar") : null)))
+          : h("p", { class: "nota" }, "Sin locomotora asignada.")),
       botones.length ? h("section", { class: "cajon-bloque" },
         h("h3", {}, "Acciones del tren"),
         h("div", { class: "cajon-acciones" }, ...botones)) : null,

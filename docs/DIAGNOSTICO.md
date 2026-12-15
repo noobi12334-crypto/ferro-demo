@@ -71,7 +71,7 @@ El sistema registra 57 pantallas y 133 operaciones. Por área:
 - **Tablero.** Le faltan los filtros por turno, usuario, cliente y tren, y la hora y el origen de cada dato.
 - **Documentos.** Solo hay impresión y CSV. Faltan folios, versiones, firmas, PDF y Word, y plantillas
   institucionales (OD-14, solicitudes, confronta).
-- **Locomotoras.** No existen como entidad: hoy el tren solo tiene carros.
+- ~~Locomotoras.~~ Hecho: catálogo, asignación a trenes y totales de toneladas, metros y HP/t.
 - **Personalización.** El tema claro u oscuro y el tamaño de letra se guardan en el navegador, no en el usuario.
 - **IA.** Ya está conectada, pero falta la base de conocimiento con documentos (RAG) y las citas de fuente.
 
@@ -82,14 +82,14 @@ El sistema registra 57 pantallas y 133 operaciones. Por área:
 | 01 | Inicio y centro de control | Parcial (tablero nuevo; faltan filtros, frescura de datos y KPI de EDI) |
 | 02 | Mesa de Carros | Mayormente hecho (falta OD-14 y solicitudes de equipo vacío como documento) |
 | 03 | Operaciones de Patio | Hecho, con vista gráfica; falta el **editor** de patios (cambios de vía, espuelas) |
-| 04 | Operaciones de Camino | Parcial (sin locomotoras, horarios ni estaciones intermedias) |
+| 04 | Operaciones de Camino | Parcial (con locomotoras, tonelaje y longitud; faltan horarios y estaciones intermedias) |
 | 05 | Básculas e Inspección | **Hecho en este incremento** (falta generar el ticket en PDF) |
 | 06 | Intercambios | Parcial (recepción y entrega con 418; falta conciliación física contra electrónica) |
 | 07 | Centro EDI | **Mayormente hecho** (editor de 3 paneles, autorización, conciliación, correcciones como copia, comparación; validación de contenido solo 417 y 418: faltan las guías de 404, 322 y 214) |
 | 08 | Documentación | **Hecho** (folios, versiones, firmas internas, autollenado, plantillas importables; falta exportar a Word) |
 | 09 | Distribución de equipo | Parcial (pedidos y asignación) |
 | 10 | Logística y planeación | Falta (Gantt, CPM, calendario) |
-| 11 | Mantenimiento | Parcial (mal orden, taller); faltan locomotoras y salud del equipo |
+| 11 | Mantenimiento | Parcial (mal orden, taller, estado de locomotoras); falta la salud del equipo |
 | 12 | Personal y tripulaciones | Hecho (faltan llamados y confirmación de presentación) |
 | 13 | Servicio al cliente | Falta |
 | 14 | Comercial | Hecho (guías, tarifas, pedidos) |
@@ -164,7 +164,7 @@ Pendiente del MVP:
 - Básculas e inspección (**hecho hoy**).
 - Documentación con folios y plantillas imprimibles, con la leyenda «sin validez oficial» (**hecho**).
 - Editor EDI de tres paneles y estados de procesamiento (**hecho**).
-- Locomotoras como equipo, y peso y longitud del tren.
+- Locomotoras como equipo, y peso y longitud del tren (**hecho**).
 - Pizarras a pantalla completa con rotación.
 - Autocapacitación con banco de preguntas y QR.
 - Simulador con base separada (copia de demostración, nunca la base real) (**hecho**).
@@ -183,7 +183,7 @@ Las duraciones son en semanas de una persona desarrolladora, con revisión de la
 | B ★ | Documentación ferroviaria (folios, plantillas, versiones, impresión) — **hecho** | 3 | A | Módulo Documentos | Folio único, historial de versiones, leyenda sin validez oficial |
 | C ★ | Centro EDI: editor de 3 paneles y estados completos — **hecho** | 4 | A | Editor EDI | Original intacto; recepción, validación y autorización por separado |
 | D | Lectura de 404, 322 y 214 | 3 | C y guías de socios | Validadores | Pasa archivos de ejemplo de cada socio |
-| E | Locomotoras, peso y longitud del tren | 2 | A | Tren con locomotoras | El consist calcula toneladas y metros |
+| E | Locomotoras, peso y longitud del tren — **hecho** | 2 | A | Tren con locomotoras | El consist calcula toneladas y metros |
 | F | Tablero con filtros y frescura | 2 | A | Centro de control | Cada indicador abre su detalle y muestra la hora del dato |
 | G | Pizarras operativas | 2 | F | Pizarras 1080p y 4K | Rotación y legibles a 4 m |
 | H ★ | Simulador con base separada — **hecho** | 3 | B, C, E | Modo entrenamiento | Imposible escribir en la base real desde el simulador |

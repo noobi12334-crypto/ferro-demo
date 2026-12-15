@@ -340,7 +340,7 @@ async function pintar() {
     $("#resumen").replaceChildren(...(d.resumen || []).map(([n, v]) => h("div", { class: "tarjeta" }, h("b", { class: "tabular" }, String(v)), n)));
     const columnas = d.filas.length ? Object.keys(d.filas[0]).filter(k => !k.startsWith("_")) : [];
     const tablaNodos = tablaInteractiva(vista.id, columnas, d.filas, vista.fila.length ? botonesFila : null, buscar);
-    $("#contenido").replaceChildren(...(d.mapa ? [dibujarRed(d.mapa)] : []), ...tablaNodos);
+    $("#contenido").replaceChildren(...(d.mapa ? [dibujarRed(d.mapa)] : []), ...(d.aviso ? [h("p", { class: "resultado" }, d.aviso)] : []), ...tablaNodos);
   } catch (e) { avisar(e.message, true); }
 }
 

@@ -365,25 +365,49 @@ def _te(con):
 
 @vista("trenes", "trenes", "Trenes y consists",
        fila=[("trenes.recibir", "Recibir", {"Estado": "anticipado"}), ("trenes.despachar", "Entregar / despachar", {"Estado": "en formación"}),
+             ("trenes.asignar_locomotora", "Locomotora", {"Estado": "en formación"}), ("trenes.asignar_locomotora", "Locomotora", {"Estado": "anticipado"}),
              ("edi.generar_418", "Generar 418", {"Sentido": "salida"}), ("trenes.anular", "Anular", {"Estado": "en formación"}),
              ("trenes.anular", "Anular", {"Estado": "anticipado"})])
 def trenes(con, f):
-    return [{"_id": t["id"], "#": t["id"], "Identificación": t["identificacion"], "Sentido": t["direccion"], "Ferrocarril": t["ferrocarril"] or "",
-             "Estación": t["est"] or "", "Estado": t["estado"].replace("_", " "), "Carros": t["n"], "ETA": t["eta"] or ""}
-            for t in con.execute("""SELECT t.*, e.codigo est, (SELECT COUNT(*) FROM tren_carro x WHERE x.tren_id=t.id) n
-                                    FROM tren t LEFT JOIN estacion e ON e.id=t.estacion_id ORDER BY t.id DESC""")]
+    from .locomotoras import totales
+    out = []
+    for t in con.execute("""SELECT t.*, e.codigo est FROM tren t LEFT JOIN estacion e ON e.id=t.estacion_id ORDER BY t.id DESC LIMIT 300"""):
+        tot = totales(con, t["id"])
+        out.append({"_id": t["id"], "#": t["id"], "Identificación": t["identificacion"], "Sentido": t["direccion"], "Ferrocarril": t["ferrocarril"] or "",
+                    "Estación": t["est"] or "", "Estado": t["estado"].replace("_", " "), "Carros": tot["carros"],
+                    "Locomotoras": ", ".join(l["equipo"] for l in tot["lista_locomotoras"]) or "—",
+                    "Metros": f"{tot['longitud_m']:,.0f}" + ("*" if tot["parcial"] else ""),
+                    "Toneladas": f"{tot['toneladas_brutas']:,.0f}" + ("*" if tot["parcial"] else ""), "ETA": t["eta"] or ""})
+    return out
 
-@vista("trenes", "composicion", "Composición", filtros=[C("tren", "Número de tren (#)", "entero")])
+@vista("trenes", "composicion", "Composición", filtros=[C("tren", "Número de tren (#)", "entero")],
+       nota="Con un número de tren se ven sus locomotoras y los totales. * = total parcial porque falta algún dato.")
 def composicion(con, f):
+    from .locomotoras import totales, texto_totales
     sql = "SELECT x.*, t.identificacion FROM tren_carro x JOIN tren t ON t.id=x.tren_id"
     args = []
     if f.get("tren"):
         sql += " WHERE t.id=?"; args.append(f["tren"])
-    return [{"Tren": f"#{r['tren_id']} {r['identificacion']}", "Sec.": r["secuencia"], "Equipo": f"{r['inicial']} {r['numero']}",
+    out = []
+    if f.get("tren"):
+        t = con.execute("SELECT * FROM tren WHERE id=?", (f["tren"],)).fetchone()
+        tot = totales(con, f["tren"]) if t else None
+        if tot:
+            out += [{"Tren": f"#{t['id']} {t['identificacion']}", "Sec.": f"L{i}", "Equipo": l["equipo"], "AAR": "Locomotora",
+                     "L/V": l["papel"], "STCC": "", "Peligro": "", "Guía": "", "Consignatario": f"{l['modelo']} · {l['hp'] or '?'} HP"}
+                    for i, l in enumerate(tot["lista_locomotoras"], 1)]
+    out += [{"Tren": f"#{r['tren_id']} {r['identificacion']}", "Sec.": r["secuencia"], "Equipo": f"{r['inicial']} {r['numero']}",
              "AAR": r["tipo_aar"] or "", "L/V": "Cargado" if r["cargado"] else "Vacío", "STCC": r["stcc"] or "",
              "Peligro": peligrosos.etiqueta(peligrosos.peligro_de(con, r["stcc"])) if r["cargado"] else "",
              "Guía": r["guia_numero"] or "", "Consignatario": r["consignatario"] or ""}
             for r in con.execute(sql + " ORDER BY x.tren_id DESC, x.secuencia", args)]
+    if not f.get("tren") or not tot:
+        return out
+    p = "*" if tot["parcial"] else ""
+    return {"filas": out, "resumen": [("Carros", f"{tot['carros']} ({tot['cargados']} cargados)"), ("Locomotoras", tot["locomotoras"]),
+                                      ("Longitud", f"{tot['longitud_m']:,.0f} m{p}"), ("Toneladas brutas", f"{tot['toneladas_brutas']:,.0f} t{p}"),
+                                      ("HP por tonelada", tot["hp_por_t"] or "—")],
+            "aviso": texto_totales(tot)}
 
 peligrosos.registrar_hoja()
 
@@ -484,6 +508,8 @@ def despachar(con, u, d):
         con.execute("UPDATE guia SET estado='entregada' WHERE inicial=? AND numero_carro=? AND estado IN ('activa','emitida')",
                     (c["inicial"], c["numero"]))
     actualizar(con, "tren", t["id"], {"estado": "despachado"})
+    from .locomotoras import al_cerrar_tren
+    al_cerrar_tren(con, t)
 
 @accion("trenes", "recibir", "Recibir intercambio de entrada", "confirmar",
         ID + [C("via_id", "Vía de recibo", "entero", True, "vias"),
@@ -523,6 +549,8 @@ def recibir_tren(con, u, d):
             retener(con, "sin_guia", c["id"], motivo="Recibido cargado y sin guía")
         hechos += reglas.aplicar(con, u, "intercambio", c["id"])
     actualizar(con, "tren", t["id"], {"estado": "recibido"})
+    from .locomotoras import al_cerrar_tren
+    al_cerrar_tren(con, t, via["estacion_id"])
     return {"mensaje": f"Carros recibidos en {via['codigo']}: {total}." + (" Reglas: " + "; ".join(hechos) if hechos else "")}
 
 @accion("trenes", "anular", "Anular tren", "mover", ID + [C("motivo", "Motivo", req=True)], oculta=True)
@@ -605,7 +633,8 @@ def detalle_tren(con, tren_id):
                        "cargado": bool(x["cargado"]), "stcc": x["stcc"] or "", "guia_numero": x["guia_numero"] or "",
                        "consignatario": x["consignatario"] or "", "peligro": peligrosos.etiqueta(pel)})
     malos, avisos = peligrosos.revisar_tren(con, t["id"])
-    return {"tren": {"id": t["id"], "identificacion": t["identificacion"], "direccion": t["direccion"],
+    from .locomotoras import totales
+    return {"totales": totales(con, t["id"]), "tren": {"id": t["id"], "identificacion": t["identificacion"], "direccion": t["direccion"],
                      "ferrocarril": t["ferrocarril"] or "", "estado": t["estado"], "estacion": t["est"] or "",
                      "estacion_nombre": t["est_nombre"] or "", "eta": t["eta"] or "", "creado_en": (t["creado_en"] or "")[:16].replace("T", " ")},
             "carros": carros, "incompatibles": malos, "avisos": avisos}

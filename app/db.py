@@ -159,6 +159,12 @@ CREATE TABLE IF NOT EXISTS pesaje(id INTEGER PRIMARY KEY, folio TEXT NOT NULL UN
   limite_kg INTEGER, sobrepeso_kg INTEGER NOT NULL DEFAULT 0, guia_numero TEXT, peso_documentado_kg INTEGER, diferencia_kg INTEGER,
   resultado TEXT NOT NULL, valido INTEGER NOT NULL, observaciones TEXT, segundo INTEGER NOT NULL DEFAULT 0, via_id INTEGER REFERENCES via(id),
   nota TEXT, creado_por TEXT NOT NULL, creado_en TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS locomotora(id INTEGER PRIMARY KEY, inicial TEXT NOT NULL, numero TEXT NOT NULL, modelo TEXT,
+  potencia_hp INTEGER, peso_kg INTEGER, longitud_m REAL, estacion_id INTEGER REFERENCES estacion(id),
+  estado TEXT NOT NULL DEFAULT 'servicio', nota TEXT, creada_en TEXT NOT NULL, UNIQUE(inicial, numero));
+CREATE TABLE IF NOT EXISTS tren_locomotora(id INTEGER PRIMARY KEY, tren_id INTEGER NOT NULL REFERENCES tren(id),
+  locomotora_id INTEGER NOT NULL REFERENCES locomotora(id), secuencia INTEGER NOT NULL, papel TEXT NOT NULL, asignada_en TEXT NOT NULL,
+  UNIQUE(tren_id, locomotora_id));
 CREATE TABLE IF NOT EXISTS doc_plantilla(id INTEGER PRIMARY KEY, codigo TEXT NOT NULL, nombre TEXT NOT NULL, campos TEXT NOT NULL,
   version INTEGER NOT NULL, activa INTEGER NOT NULL DEFAULT 1, creada_por TEXT NOT NULL, creada_en TEXT NOT NULL, UNIQUE(codigo, version));
 CREATE TABLE IF NOT EXISTS documento(id INTEGER PRIMARY KEY, folio TEXT NOT NULL UNIQUE, plantilla TEXT NOT NULL, plantilla_nombre TEXT NOT NULL,
@@ -242,6 +248,9 @@ def sembrar(con):
     insertar(con, "bascula", {"codigo": "BAS-POX-1", "nombre": "Báscula de vía Poxilá (DEMO)", "estacion_id": est["POX"], "capacidad_kg": 150000,
         "ultima_calibracion": (hoy_ - timedelta(days=60)).isoformat(), "proxima_calibracion": (hoy_ + timedelta(days=120)).isoformat(),
         "certificado": "DEMO-0001 (ficticio)", "activa": 1})
+    for n, cod in (("2001", "POX"), ("2002", "POX"), ("2003", "CUN")):      # locomotoras ficticias de demostración
+        insertar(con, "locomotora", {"inicial": "FDEM", "numero": n, "modelo": "DEMO (ficticia)", "potencia_hp": 4400, "peso_kg": 190000,
+                                     "longitud_m": 22.3, "estacion_id": est[cod], "estado": "servicio", "creada_en": ahora()})
     cli = {}
     for cod, nom, cif, cd, edo, cp, sector, cred in [
             ("CEM", "CEMENTOS DEMO", "0000000000001", "MERIDA", "YU", "97000", "construccion", 0),

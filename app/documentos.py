@@ -33,8 +33,11 @@ SOLICITUD = [_c("solicitante", "Solicitante (área o persona)"), _c("fecha", "Fe
              _c("prioridad", "Prioridad (normal / urgente)"), _c("observaciones", "Observaciones", "area")]
 PLANTILLAS_DEMO = {
     "CONSIST": ("Consist de tren", "tren", [_c("tren", "Tren"), _c("direccion", "Sentido"), _c("ferrocarril", "Entrega a / recibe de"),
-        _c("estacion", "Estación"), _c("fecha", "Fecha", "fecha"), _c("carros", "Carros en orden", "tabla", CARROS),
+        _c("estacion", "Estación"), _c("fecha", "Fecha", "fecha"),
+        _c("locomotoras", "Locomotoras", "tabla", ["#", "Equipo", "Papel", "Modelo", "HP"]), _c("carros", "Carros en orden", "tabla", CARROS),
         _c("total", "Total de carros", "numero"), _c("cargados", "Cargados", "numero"), _c("vacios", "Vacíos", "numero"),
+        _c("longitud", "Longitud del tren (m)", "numero"), _c("toneladas", "Toneladas brutas", "numero"),
+        _c("totales_nota", "Nota sobre los totales", "area"),
         _c("peligrosos", "Aviso de materiales peligrosos", "area"), _c("observaciones", "Observaciones", "area")]),
     "INTERCAMBIO": ("Documentación de intercambio", "tren", [_c("tren", "Tren"), _c("direccion", "Sentido"),
         _c("ferrocarril", "Ferrocarril que entrega / recibe"), _c("estacion", "Punto de intercambio"), _c("fecha", "Fecha", "fecha"),
@@ -145,7 +148,12 @@ def _desde_tren(con, ref):
                peligrosos.etiqueta(peligrosos.peligro_de(con, x["stcc"])) if x["cargado"] else "", x["guia_numero"] or "", x["consignatario"] or ""]
               for x in carros]
     malos, avisos = peligrosos.revisar_tren(con, t["id"])
-    return {"tren": f"#{t['id']} {t['identificacion']}", "direccion": t["direccion"], "ferrocarril": t["ferrocarril"] or "", "estacion": t["est"] or "",
+    from .locomotoras import totales
+    tot = totales(con, t["id"])
+    return {"locomotoras": [[str(i), l["equipo"], l["papel"], l["modelo"], str(l["hp"] or "")] for i, l in enumerate(tot["lista_locomotoras"], 1)],
+            "longitud": str(tot["longitud_m"]), "toneladas": str(tot["toneladas_brutas"]),
+            "totales_nota": " ".join((["Totales parciales: " + "; ".join(tot["faltan"]) + "."] if tot["parcial"] else []) + tot["avisos"]),
+            "tren": f"#{t['id']} {t['identificacion']}", "direccion": t["direccion"], "ferrocarril": t["ferrocarril"] or "", "estacion": t["est"] or "",
             "fecha": hoy(), "carros": filas_, "total": str(len(carros)), "cargados": str(sum(1 for x in carros if x["cargado"])),
             "vacios": str(sum(1 for x in carros if not x["cargado"])), "peligrosos": peligrosos.texto_revision(malos, avisos).strip()}
 

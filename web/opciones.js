@@ -21,6 +21,8 @@ const MENU_NUM = [
     [3, "Gestión de trenes", [
       ["Trenes", [[1, "Trenes y consists", OV("trenes.trenes")], [2, "Composición", OV("trenes.composicion")], [3, "Formar tren de salida (vía completa)", OA("trenes.formar")],
         [8, "Armar tren arrastrando carros", OV("trenes.armar")]]],
+      ["Locomotoras", [[9, "Locomotoras", OV("trenes.locomotoras")], [10, "Dar de alta una locomotora", OA("trenes.locomotora_alta")],
+        [11, "Cambiar estado de una locomotora", OA("trenes.locomotora_estado")], [12, "Límites de longitud y tonelaje", OA("trenes.limites_tren")]]],
       ["Seguridad del tren", [[4, "Hoja de emergencia", OV("trenes.emergencia")], [5, "Materiales peligrosos en línea", OV("reportes.peligrosos")]]],
       ["Historial / informes", [[6, "Informe matutino", OV("reportes.matutino")], [7, "Toneladas-kilómetro", OV("reportes.toneladas_km")]]]]],
     [4, "Mantenimiento de carros", [

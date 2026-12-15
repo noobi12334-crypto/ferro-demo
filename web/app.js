@@ -126,12 +126,49 @@ async function pintar() {
       h("button", { onclick: () => print() }, "Imprimir"));
     $("#resumen").replaceChildren(...(d.resumen || []).map(([n, v]) => h("div", { class: "tarjeta" }, h("b", {}, String(v)), n)));
     const columnas = d.filas.length ? Object.keys(d.filas[0]).filter(k => !k.startsWith("_")) : [];
-    $("#contenido").replaceChildren(tabla(columnas, d.filas, vista.fila.length ? botonesFila : null));
+    $("#contenido").replaceChildren(...(d.mapa ? [dibujarRed(d.mapa)] : []), tabla(columnas, d.filas, vista.fila.length ? botonesFila : null));
     buscar.oninput = () => {
       const q = buscar.value.trim().toLowerCase();
       document.querySelectorAll("#contenido tbody tr").forEach(tr => tr.hidden = q && !tr.textContent.toLowerCase().includes(q));
     };
   } catch (e) { avisar(e.message, true); }
+}
+
+/* ---------- mapa de la red ---------- */
+const TARJETA_RED = { PRG: [-250, -100], CUN: [-200, -112], POX: [-290, -4], CTM: [18, -50], PAL: [22, -26] };   // dónde va la tarjeta de cada terminal (si no, a la derecha)
+function dibujarRed(m) {
+  const linea = t => h("g", { class: "tramo" + (t.carga ? " carga" : "") },
+    h("line", { x1: t.puntos[0][0], y1: t.puntos[0][1], x2: t.puntos[1][0], y2: t.puntos[1][1] }),
+    h("title", {}, t.nombre + (t.carga ? " · con servicio de carga" : " · sin servicio de carga")));
+  const ciudad = c => h("g", { class: "ciudad" }, h("circle", { cx: c.x, cy: c.y, r: 3 }), h("text", { x: c.x + 6, y: c.y + 4 }, c.nombre));
+  const terminal = t => {
+    const [dx, dy] = TARJETA_RED[t.codigo] || [18, -50], x = t.x + dx, y = t.y + dy, W = 232;
+    const estado = [t.retenidos ? `${t.retenidos} retenido${t.retenidos > 1 ? "s" : ""}` : "", t.mal_orden ? `${t.mal_orden} mal orden` : "",
+      t.peligrosos ? `${t.peligrosos} peligroso${t.peligrosos > 1 ? "s" : ""}` : ""].filter(Boolean).join(" · ");
+    const abrirPatio = () => { estacion = t.id; carroSel = null; irA({ modulo: "patio", vista: "grafico" }); };
+    return h("g", { class: "terminal" + (t.retenidos || t.mal_orden ? " atencion" : ""), tabindex: "0", role: "button",
+      "aria-label": `${t.nombre}: ${t.carros} carros. Abrir su patio`, onclick: abrirPatio, onkeydown: e => { if (e.key === "Enter") abrirPatio(); } },
+      h("circle", { class: "punto", cx: t.x, cy: t.y, r: 11 }),
+      h("rect", { class: "ficha", x, y, width: W, height: 100, rx: 10 }),
+      h("text", { class: "nombre", x: x + 12, y: y + 25 }, `${t.codigo} · ${t.lugar}`),
+      h("text", { x: x + 12, y: y + 47 }, `${t.carros} carros · ${t.cargados} cargados`),
+      h("text", { class: "estado", x: x + 12, y: y + 67 }, estado ? "⚠ " + estado : "Sin problemas"),
+      h("rect", { class: "pista", x: x + 12, y: y + 80, width: W - 100, height: 10, rx: 5 }),
+      t.ocupacion ? h("rect", { class: "lleno", x: x + 12, y: y + 80, width: Math.max(5, (W - 100) * Math.min(t.ocupacion, 100) / 100), height: 10, rx: 5 }) : null,
+      h("text", { class: "chico", x: x + W - 80, y: y + 90 }, `${t.ocupacion} % vías`),
+      h("title", {}, `${t.nombre}\n${t.carros} carros (${t.cargados} cargados, ${t.vacios} vacíos)\nCon retención: ${t.retenidos} · Mal orden: ${t.mal_orden}` +
+        ` · Peligrosos: ${t.peligrosos}\nOcupación de vías: ${t.ocupacion} %` + (t.permanencia !== null ? `\nPermanencia promedio: ${t.permanencia} días` : "") +
+        `\nEn demora: ${t.demora}\nToca para abrir su patio`));
+  };
+  const leyenda = h("g", { class: "leyenda" },
+    h("g", { class: "tramo carga" }, h("line", { x1: m.ancho - 250, y1: m.alto - 50, x2: m.ancho - 206, y2: m.alto - 50 })),
+    h("text", { x: m.ancho - 196, y: m.alto - 44 }, "Con servicio de carga"),
+    h("g", { class: "tramo" }, h("line", { x1: m.ancho - 250, y1: m.alto - 20, x2: m.ancho - 206, y2: m.alto - 20 })),
+    h("text", { x: m.ancho - 196, y: m.alto - 14 }, "Sin servicio de carga"));
+  return h("div", { class: "mapa-red tarjeta" },
+    h("svg", { viewBox: `0 0 ${m.ancho} ${m.alto}`, role: "img", "aria-label": "Esquema de la red de Tren Maya con sus terminales" },
+      ...m.tramos.map(linea), ...m.ciudades.map(ciudad), ...m.terminales.map(terminal), leyenda),
+    m.sin_ubicacion.length ? h("p", { class: "nota" }, "Sin lugar en el esquema (ver la tabla): " + m.sin_ubicacion.join(", ")) : null);
 }
 
 /* ---------- patio gráfico ---------- */

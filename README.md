@@ -159,6 +159,15 @@ conserva sus estaciones; ahí la red se agrega con el botón.
   con autorización de Tren Maya.
 - La pantalla de entrada siempre dice que es un prototipo con datos ficticios.
 
+## Mapa de la red
+
+**Mapa de la red** (primera sección del menú) muestra un esquema de los tramos y las 5 terminales. Cada terminal tiene
+una tarjeta con sus carros, cuántos van cargados, los problemas (retenidos, mal orden, peligrosos; en naranja si hay
+retenidos o mal orden) y una barra con la ocupación de sus vías. Al tocarla se abre su patio. Debajo, una tabla con
+los mismos números más la permanencia promedio (días desde que llegaron los carros que hoy están ahí) y los carros en
+demora; se puede exportar e imprimir. El esquema es aproximado, no a escala. Una estación que no es de la red de
+Tren Maya aparece solo en la tabla. Está en `app/red.py`.
+
 ## Materiales peligrosos
 
 - **Catálogo de mercancías:** las peligrosas llevan número ONU, nombre de envío, clase de riesgo, riesgo secundario,

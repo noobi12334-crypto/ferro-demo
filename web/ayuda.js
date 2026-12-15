@@ -30,17 +30,18 @@ const DIBUJOS = {
   buscar: "M10.500 4a6.500 6.500 0 1 0 0 13 6.500 6.500 0 0 0 0-13zM15.500 15.500 21 21",
   mover: "M4 12h15M14 7l5 5-5 5M4 5v14",
   chat: "M4 5h16v11H9l-5 4z",
+  red: "M5 19l4-9 6 4 4-9M5 19a2 2 0 1 0 0 .1M9 10a2 2 0 1 0 0 .1M15 14a2 2 0 1 0 0 .1M19 5a2 2 0 1 0 0 .1",
 };
 const dibujo = nombre => h("svg", { viewBox: "0 0 24 24", class: "dibujo", "aria-hidden": "true" },
   h("path", { d: DIBUJOS[nombre] || DIBUJOS.inicio }));
 
 const SUBTITULOS = {
-  inicio: "Lo más usado", patio: "Dónde está cada carro", trenes: "Llegadas y salidas", personal: "Tripulaciones y descansos", guias: "Documentos de la carga",
+  inicio: "Lo más usado", red: "Terminales de un vistazo", patio: "Dónde está cada carro", trenes: "Llegadas y salidas", personal: "Tripulaciones y descansos", guias: "Documentos de la carga",
   pedidos: "Lo que pide el cliente", retenciones: "Carros detenidos", intermodal: "Contenedores y remolques", reportes: "Informes",
   edi: "Mensajes con otros trenes", automatizacion: "Reglas automáticas", cobros: "Cobros a clientes", tarifas: "Precios",
   catalogos: "Listas base", utilerias: "Arreglar errores", seguridad: "Usuarios y registro",
 };
-const GRUPOS = [["", ["inicio"]], ["Día a día", ["patio", "trenes", "personal", "guias", "pedidos", "retenciones", "intermodal", "reportes"]],
+const GRUPOS = [["", ["inicio"]], ["Día a día", ["red", "patio", "trenes", "personal", "guias", "pedidos", "retenciones", "intermodal", "reportes"]],
   ["Oficina y administración", ["edi", "automatizacion", "cobros", "tarifas", "catalogos", "utilerias", "seguridad"]]];
 
 function pintarMenu() {
@@ -92,7 +93,7 @@ function franjaDeAyuda() {
   $("#guia").replaceChildren(...(p ? [h("div", { class: "franja no-imprimir" }, h("span", {}, p.que),
     h("button", { onclick: () => verConsejos() }, "Ver consejos"))] : []));
   const una = sinConsejosUnaVez; sinConsejosUnaVez = false;
-  if (una || modulo.id === "inicio" || guardado.leer("consejos." + menu.usuario) === "no" || document.querySelector("dialog[open]")) return;
+  if (!p || una || modulo.id === "inicio" || guardado.leer("consejos." + menu.usuario) === "no" || document.querySelector("dialog[open]")) return;
   const vistos = (guardado.leer("vistos." + menu.usuario) || "").split(",");
   if (vistos.includes(modulo.id)) return;
   guardado.poner("vistos." + menu.usuario, [...vistos, modulo.id].join(","));

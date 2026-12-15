@@ -91,7 +91,7 @@ def actualizar(con, tabla, ident, datos):
         con.execute(f"UPDATE {tabla} SET {','.join(k + '=?' for k in datos)} WHERE id=?", [*datos.values(), ident])
 
 # ---------------------------------------------------------------- registro de interfaz
-MODULOS = [("patio", "Patio"), ("trenes", "Trenes e intercambio"), ("personal", "Control de personal"), ("guias", "Guías y eBOL"), ("pedidos", "Pedidos de carros"),
+MODULOS = [("red", "Mapa de la red"), ("patio", "Patio"), ("trenes", "Trenes e intercambio"), ("personal", "Control de personal"), ("guias", "Guías y eBOL"), ("pedidos", "Pedidos de carros"),
            ("retenciones", "Retenciones"), ("intermodal", "Intermodal"), ("edi", "Centro EDI"), ("automatizacion", "Automatización"),
            ("cobros", "Demoras y cargos"), ("tarifas", "Tarifas"), ("reportes", "Reportes"), ("catalogos", "Catálogos"),
            ("utilerias", "Utilerías"), ("seguridad", "Seguridad y bitácora")]

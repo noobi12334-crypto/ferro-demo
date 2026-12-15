@@ -50,7 +50,9 @@ const MENU_NUM = [
         [4, "Guías incompletas", OV("guias.incompletas")], [5, "Patrones repetitivos", OV("guias.patrones")]]],
       ["Cobros", [[6, "Demoras", OV("cobros.demoras")], [7, "Cargos aplicados", OV("cobros.cargos")],
         [8, "Generar cargos de demoras", OA("cobros.generar_demoras")], [9, "Aplicar cargo incidental", OA("cobros.aplicar")]]],
-      ["Tarifas", [[10, "Expedientes de tarifa", OV("tarifas.expedientes")], [11, "Consultar tarifa aplicable", OA("tarifas.consultar")], [12, "Nuevo expediente", OA("tarifas.nueva")]]]]]]],
+      ["Tarifas", [[10, "Expedientes de tarifa", OV("tarifas.expedientes")], [11, "Consultar tarifa aplicable", OA("tarifas.consultar")], [12, "Nuevo expediente", OA("tarifas.nueva")]]],
+      ["Documentación", [[13, "Nuevo documento", OA("documentos.nuevo")], [14, "Documentos", OV("documentos.documentos")],
+        [15, "Plantillas", OV("documentos.plantillas")], [16, "Importar plantilla institucional", OA("documentos.importar_plantilla")]]]]]]],
   ["Configuración y mantenimiento del sistema", [
     [9, "Catálogos y usuarios", [
       ["Red", [[1, "Tramos y ramales", OV("catalogos.tramo")], [2, "Estaciones y terminales", OV("catalogos.estacion")],

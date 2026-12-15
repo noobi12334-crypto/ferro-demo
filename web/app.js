@@ -75,7 +75,7 @@ async function abrir(clave, fijos = {}, previos = {}) {
     try {
       const r = await api("accion/" + clave, datos);
       $("#dialogo").close(); avisar(r.mensaje);
-      if (r.ir) await verEdi(r.ir); else await pintar();
+      if (r.ir) await verEdi(r.ir); else if (r.documento) await verDocumento(r.documento); else await pintar();
       if (typeof refrescarCajon === "function") await refrescarCajon();
     } catch (e) { error.textContent = e.message; boton.disabled = false; }
   };
@@ -292,7 +292,7 @@ function tablaInteractiva(vistaId, columnas, filas, botones, buscarEl) {
 
 function botonesFila(f) {
   return vista.fila.filter(([, , cond]) => !cond || Object.entries(cond).every(([k, v]) => f[k] === v))
-    .map(([a, texto]) => h("button", { onclick: () => a === "ver_edi" ? verEdi(f._id) : abrir(a, { id: f._id }, f._valores || {}) }, texto));
+    .map(([a, texto]) => h("button", { onclick: () => a === "ver_edi" ? verEdi(f._id) : a === "ver_doc" ? verDocumento(f._id) : abrir(a, { id: f._id }, f._valores || {}) }, texto));
 }
 const consulta = () => new URLSearchParams(Object.entries(filtros).filter(([, v]) => v !== "")).toString();
 

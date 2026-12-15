@@ -159,6 +159,15 @@ CREATE TABLE IF NOT EXISTS pesaje(id INTEGER PRIMARY KEY, folio TEXT NOT NULL UN
   limite_kg INTEGER, sobrepeso_kg INTEGER NOT NULL DEFAULT 0, guia_numero TEXT, peso_documentado_kg INTEGER, diferencia_kg INTEGER,
   resultado TEXT NOT NULL, valido INTEGER NOT NULL, observaciones TEXT, segundo INTEGER NOT NULL DEFAULT 0, via_id INTEGER REFERENCES via(id),
   nota TEXT, creado_por TEXT NOT NULL, creado_en TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS doc_plantilla(id INTEGER PRIMARY KEY, codigo TEXT NOT NULL, nombre TEXT NOT NULL, campos TEXT NOT NULL,
+  version INTEGER NOT NULL, activa INTEGER NOT NULL DEFAULT 1, creada_por TEXT NOT NULL, creada_en TEXT NOT NULL, UNIQUE(codigo, version));
+CREATE TABLE IF NOT EXISTS documento(id INTEGER PRIMARY KEY, folio TEXT NOT NULL UNIQUE, plantilla TEXT NOT NULL, plantilla_nombre TEXT NOT NULL,
+  plantilla_version INTEGER NOT NULL, campos TEXT NOT NULL, titulo TEXT NOT NULL, referencia TEXT, estado TEXT NOT NULL, version INTEGER NOT NULL,
+  datos TEXT NOT NULL, creado_por TEXT NOT NULL, creado_en TEXT NOT NULL, emitido_por TEXT, emitido_en TEXT, actualizado_en TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS documento_version(id INTEGER PRIMARY KEY, documento_id INTEGER NOT NULL REFERENCES documento(id), version INTEGER NOT NULL,
+  datos TEXT NOT NULL, estado TEXT NOT NULL, cambio_por TEXT NOT NULL, cambio_en TEXT NOT NULL, motivo TEXT, UNIQUE(documento_id, version));
+CREATE TABLE IF NOT EXISTS documento_firma(id INTEGER PRIMARY KEY, documento_id INTEGER NOT NULL REFERENCES documento(id), version INTEGER NOT NULL,
+  nombre TEXT NOT NULL, puesto TEXT, firmado_en TEXT NOT NULL, nota TEXT);
 """
 COLUMNAS_RED = {
     "estacion": [("tipo", "TEXT NOT NULL DEFAULT 'estacion'"), ("tramo_id", "INTEGER REFERENCES tramo(id)"), ("km", "REAL"),

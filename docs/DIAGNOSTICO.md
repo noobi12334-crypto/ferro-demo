@@ -86,7 +86,7 @@ El sistema registra 57 pantallas y 133 operaciones. Por área:
 | 05 | Básculas e Inspección | **Hecho en este incremento** (falta generar el ticket en PDF) |
 | 06 | Intercambios | Parcial (recepción y entrega con 418; falta conciliación física contra electrónica) |
 | 07 | Centro EDI | Parcial (417, 418 y 997) |
-| 08 | Documentación | Falta |
+| 08 | Documentación | **Hecho** (folios, versiones, firmas internas, autollenado, plantillas importables; falta exportar a Word) |
 | 09 | Distribución de equipo | Parcial (pedidos y asignación) |
 | 10 | Logística y planeación | Falta (Gantt, CPM, calendario) |
 | 11 | Mantenimiento | Parcial (mal orden, taller); faltan locomotoras y salud del equipo |
@@ -144,7 +144,7 @@ movimientos, bitácora, reportes básicos y EDI básico con validación.
 
 Pendiente del MVP:
 
-1. **Administración documental:** folios, plantillas, versiones y PDF.
+1. ~~Administración documental: folios, plantillas, versiones y PDF.~~ Hecho.
 2. **Centro EDI:** editor de tres paneles con estados completos, y lectura de 404, 322 y 214.
 3. **Filtros y frescura de datos del tablero.**
 
@@ -162,7 +162,7 @@ Pendiente del MVP:
 ## 10. Alcance implementable de inmediato (sin dependencias externas)
 
 - Básculas e inspección (**hecho hoy**).
-- Documentación con folios y plantillas imprimibles, con la leyenda «sin validez oficial».
+- Documentación con folios y plantillas imprimibles, con la leyenda «sin validez oficial» (**hecho**).
 - Editor EDI de tres paneles y estados de procesamiento.
 - Locomotoras como equipo, y peso y longitud del tren.
 - Pizarras a pantalla completa con rotación.
@@ -180,7 +180,7 @@ Las duraciones son en semanas de una persona desarrolladora, con revisión de la
 | Id | Actividad | Duración | Depende de | Entregable | Criterio de aceptación |
 |---|---|---|---|---|---|
 | A ★ | Diagnóstico, respaldo y báscula | 1 | — | Este documento y el módulo Básculas | Pruebas verdes y revisión en el navegador |
-| B ★ | Documentación ferroviaria (folios, plantillas, versiones, impresión) | 3 | A | Módulo Documentos | Folio único, historial de versiones, leyenda sin validez oficial |
+| B ★ | Documentación ferroviaria (folios, plantillas, versiones, impresión) — **hecho** | 3 | A | Módulo Documentos | Folio único, historial de versiones, leyenda sin validez oficial |
 | C ★ | Centro EDI: editor de 3 paneles y estados completos | 4 | A | Editor EDI | Original intacto; recepción, validación y autorización por separado |
 | D | Lectura de 404, 322 y 214 | 3 | C y guías de socios | Validadores | Pasa archivos de ejemplo de cada socio |
 | E | Locomotoras, peso y longitud del tren | 2 | A | Tren con locomotoras | El consist calcula toneladas y metros |

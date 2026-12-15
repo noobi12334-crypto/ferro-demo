@@ -159,6 +159,43 @@ conserva sus estaciones; ahí la red se agrega con el botón.
   con autorización de Tren Maya.
 - La pantalla de entrada siempre dice que es un prototipo con datos ficticios.
 
+## Documentación ferroviaria
+
+**Documentación → Nuevo documento** (opción `8.13`). Primero se elige el tipo:
+
+- consist, documentación de intercambio, lista de trabajo de patio;
+- inventario de estación, inicio o cierre de turno;
+- ticket de báscula, reporte de inspección, incidencia;
+- solicitudes: equipo vacío, servicio, confronta, verificación, diversos.
+
+Si el tipo lo admite, al escribir una referencia se **llena solo** con los datos del sistema. La referencia puede ser:
+número de tren (`#3`), folio de ticket (`BAS-POX-1-00001`), número de inspección o código de estación (`POX`).
+
+Cada documento recibe un folio por tipo y año (`CONSIST-2026-00001`) y pasa por estos estados:
+
+- **Borrador:** se edita; cada vez que se guarda queda una versión con quién, cuándo y por qué.
+- **Emitido:** ya no se edita. Otras personas lo pueden **firmar de revisado**; es una constancia interna, no una
+  firma electrónica legal.
+- **Reabierto:** para corregir un emitido hay que reabrirlo con un motivo. Las firmas anteriores quedan en el
+  historial.
+- **Cancelado:** el documento no se borra; queda visible con su historial y el folio no se reutiliza.
+
+«Imprimir / guardar PDF» usa la impresión del navegador.
+
+Los formatos que trae el sistema son **formatos internos de demostración**, no los oficiales (OD-14, Carta Porte…).
+Todos los documentos llevan la leyenda «sin validez oficial ni fiscal». Para usar el formato institucional, el
+administrador lo importa en «Importar plantilla institucional» (opción `8.16`), un campo por línea:
+
+```
+Estación | texto
+Fecha | fecha
+Trabajos | tabla: Equipo, Vía, Trabajo
+Observaciones | area
+```
+
+Si se importa otra vez con el mismo código se crea una versión nueva de la plantilla. Los documentos ya hechos
+conservan la estructura con la que se crearon.
+
 ## Básculas
 
 **Básculas → Registrar pesaje** (opción `4.7`): se elige el carro y la báscula y se captura el peso bruto. La tara

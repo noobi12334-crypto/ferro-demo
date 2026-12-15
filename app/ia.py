@@ -11,7 +11,7 @@ from datetime import datetime
 
 from . import nucleo
 # registran sus pantallas y acciones; deben estar cargados antes de armar la lista de lo que la IA puede consultar
-from . import patio, comercial, intermodal, edi, reglas, catalogos, reportes, personal, utilerias, seguridad, red  # noqa: F401
+from . import patio, comercial, intermodal, edi, reglas, catalogos, reportes, personal, utilerias, seguridad, red, historial  # noqa: F401
 from .asistente import _carros_mencionados, _estado_carro
 from .ayuda_textos import PANTALLAS, TAREAS, TERMINOS
 from .nucleo import ACCIONES, FUENTES, VISTAS, C, ReglaError, accion, parametro, puede

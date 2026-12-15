@@ -201,7 +201,8 @@ async function pintarPatio(turno) {
         acc("Simular movimiento", "patio.simular", {}, { carro_id: c.id }), acc("Programar movimiento", "patio.programar", {}, { carro_id: c.id }),
         c.mal_orden ? acc("Liberar mal orden", "patio.mo_liberar", { id: c.id }) : acc("Marcar mal orden", "patio.mal_orden", { id: c.id }),
         acc(c.cargado ? "Registrar descarga" : "Registrar carga", c.cargado ? "patio.descargar" : "patio.cargar", { id: c.id }),
-        acc("Liberación del cliente", "patio.liberacion", { id: c.id })));
+        acc("Liberación del cliente", "patio.liberacion", { id: c.id }),
+        h("button", { onclick: () => irA({ modulo: "patio", vista: "patio.historial", filtros: { equipo: `${c.inicial} ${c.numero}` } }) }, "Ver su historial")));
   };
   const vias = d.vias.map(v => {
     let x = 0;

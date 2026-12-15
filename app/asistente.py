@@ -131,7 +131,7 @@ def _carros_mencionados(con, texto):
 def _estado_carro(con, c):
     nombre = f"{c['inicial']} {c['numero']}"
     if not c["en_linea"]:
-        return f"{nombre} ya no está en línea (salió o fue retirado del inventario). Revisa su historial en Patio → Movimientos e historial."
+        return f"{nombre} ya no está en línea (salió o fue retirado del inventario). Revisa su historial en Patio → Historial de un carro."
     v = con.execute("SELECT v.*, e.nombre est FROM via v JOIN estacion e ON e.id=v.estacion_id WHERE v.id=?", (c["via_id"] or 0,)).fetchone()
     donde = f"está en la vía {v['codigo']} ({v['nombre']}), {v['est']}" if v else "no tiene vía registrada"
     partes = [f"{nombre} {donde}.", f"Tipo: {c['tipo']}. Va {'cargado' if c['cargado'] else 'vacío'}."]
@@ -185,8 +185,9 @@ def responder(con, u, pregunta, pantalla=""):
         estado = " ".join(_estado_carro(con, c) for c in carros)
         if como and tareas and tareas[0][0] >= 2:
             return _de_tarea(u, TAREAS[tareas[0][1]], antes=estado + "\n\n")
-        botones = [{"texto": "Verlo en el inventario", "modulo": "patio", "vista": "patio.inventario", "accion": None,
-                    "buscar": f"{carros[0]['inicial']} {carros[0]['numero']}"}]
+        marca = f"{carros[0]['inicial']} {carros[0]['numero']}"
+        botones = [{"texto": "Verlo en el inventario", "modulo": "patio", "vista": "patio.inventario", "accion": None, "buscar": marca},
+                   {"texto": "Ver su historial", "modulo": "patio", "vista": "patio.historial", "accion": None, "filtros": {"equipo": marca}}]
         return _resp(estado, botones=botones, sugerencias=["¿Cómo muevo un carro?", "¿Cómo libero un carro retenido?"])
     if re.search(r"\b(donde esta|donde quedo|busca)\b.*\b\d{3,}\b", q):
         return _resp("No encontré un carro con ese número. Revisa la inicial y el número, por ejemplo: DEMO 1003.")

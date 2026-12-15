@@ -131,7 +131,7 @@ def inventario(con, f):
             ("Vacíos", sum(r["L/V"] == "Vacío" for r in out)), ("Mal orden", sum(r["Mal orden"] == "Sí" for r in out)),
             ("Con retención", sum(bool(r["Retenciones"]) for r in out))]}
 
-@vista("patio", "movimientos", "Movimientos e historial", filtros=[C("equipo", "Equipo (inicial y número)")],
+@vista("patio", "movimientos", "Movimientos", filtros=[C("equipo", "Equipo (inicial y número)")],
        fila=[("patio.confirmar", "Confirmar", {"Estado": "programado"}), ("patio.cancelar", "Cancelar", {"Estado": "programado"}),
              ("patio.cancelar", "Cancelar", {"Estado": "simulado"})],
        nota="Simulado y programado no cambian el inventario. Solo la confirmación del personal autorizado lo cambia.")

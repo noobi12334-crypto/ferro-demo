@@ -57,7 +57,7 @@ function pintarMenu() {
 async function irA(d) {
   const m = menu.modulos.find(x => x.id === d.modulo);
   if (!m) return avisar("Tu puesto no tiene acceso a esa pantalla.", true);
-  modulo = m; vista = d.vista ? { id: d.vista } : null; filtros = {}; carroSel = null;
+  modulo = m; vista = d.vista ? { id: d.vista } : null; filtros = { ...(d.filtros || {}) }; carroSel = null;
   sinConsejosUnaVez = !!(d.accion || d.tarjeta?.indicacion || d.buscar);    // no tapar lo que se va a hacer
   await pintar();
   if (d.buscar && $("#buscar")) { $("#buscar").value = d.buscar; $("#buscar").dispatchEvent(new Event("input")); }

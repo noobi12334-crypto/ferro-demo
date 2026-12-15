@@ -159,6 +159,16 @@ conserva sus estaciones; ahí la red se agrega con el botón.
   con autorización de Tren Maya.
 - La pantalla de entrada siempre dice que es un prototipo con datos ficticios.
 
+## Historial de un carro
+
+En **Patio → Historial de un carro** se escribe la inicial y el número (por ejemplo DEMO 1003) y aparece todo lo que
+le ha pasado, del hecho más reciente al más antiguo: movimientos (incluidos los programados y simulados, marcados
+así), cargas y descargas, colocaciones y liberaciones del cliente, mal orden e inspecciones, retenciones y su
+liberación, trenes en los que viajó, guías y cargos. Arriba se ve dónde está ahora, su estado, sus retenciones
+activas y cuántos días lleva en la red. También se llega desde la vista gráfica (toca un carro → «Ver su historial»)
+y desde el asistente («¿Dónde está DEMO 1003?» → «Ver su historial»). La pestaña que antes se llamaba «Movimientos e
+historial» ahora se llama «Movimientos».
+
 ## Mapa de la red
 
 **Mapa de la red** (primera sección del menú) muestra un esquema de los tramos y las 5 terminales. Cada terminal tiene

@@ -564,32 +564,7 @@ async function pintarPatio(turno) {
   dibujarPatio();
 }
 
-/* ---------- detalle de un mensaje EDI ---------- */
-async function verEdi(id) {
-  const turno = ++pintado;
-  modulo = menu.modulos.find(m => m.id === "edi") || modulo;
-  if (!menu.modulos.some(m => m.id === "edi")) return pintar();
-  const r = await api("edi/" + id);
-  if (turno !== pintado) return;
-  if (ediBlobUrl) { URL.revokeObjectURL(ediBlobUrl); ediBlobUrl = null; }
-  ediBlobUrl = URL.createObjectURL(new Blob([r.original], { type: "text/plain" }));
-  $("#titulo").textContent = `Mensaje EDI ${r.id}: ${r.estado.replaceAll("_", " ")}`;
-  $("#pestanas").replaceChildren(h("button", { onclick: () => { vista = null; pintar(); } }, "← Volver a la lista"));
-  ["#guia", "#acciones", "#filtros", "#resumen"].forEach(s => $(s).replaceChildren());
-  $("#nota").textContent = r.direccion === "saliente" ? "Generado en modo prueba. No se ha transmitido desde este sistema." : "";
-  $("#contenido").replaceChildren(h("div", { class: "tarjeta" },
-    h("p", {}, `${r.direccion}: de ${r.emisor} a ${r.receptor}, control ${r.control}`),
-    r.transacciones.map(t => h("p", {}, `${t.tipo} · ${t.nombre}: ${t.segmentos} segmentos, ${t.equipos} equipos`)),
-    r.notas.map(n => h("p", { class: "resultado" }, n)),
-    r.hallazgos.length ? h("h2", {}, `Observaciones (${r.hallazgos.length})`) : h("p", { class: "bien" }, "Sin observaciones en las reglas que se revisan."),
-    r.hallazgos.map(e => h("div", { class: "hallazgo " + e.nivel },
-      h("b", {}, `${e.nivel === "error" ? "Error" : "Aviso"} ${e.codigo}${e.segmento ? " (segmento " + e.segmento + ")" : ""}: ${e.mensaje}`),
-      h("div", {}, "Sugerencia: " + e.sugerencia))),
-    r.conciliacion.length ? tabla(["Equipo", "En inventario", "Vía"], r.conciliacion.map(c => ({ Equipo: `${c.inicial} ${c.numero}`, "En inventario": c.en_inventario ? "Sí" : "No", "Vía": c.via || "—" }))) : null,
-    r.acuse_997 ? h("details", {}, h("summary", {}, "Acuse 997 en borrador (no enviado)"), h("pre", {}, r.acuse_997)) : null,
-    h("details", { open: true }, h("summary", {}, "Mensaje X12"), h("pre", { id: "crudo" }, r.original),
-      h("a", { class: "boton", download: `edi_${r.id}.edi`, href: ediBlobUrl }, "Descargar"))));
-}
+/* El detalle de un mensaje EDI (editor de tres paneles) está en edi.js */
 
 /* ---------- arranque ---------- */
 async function arrancar() {

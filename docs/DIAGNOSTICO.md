@@ -85,7 +85,7 @@ El sistema registra 57 pantallas y 133 operaciones. Por área:
 | 04 | Operaciones de Camino | Parcial (sin locomotoras, horarios ni estaciones intermedias) |
 | 05 | Básculas e Inspección | **Hecho en este incremento** (falta generar el ticket en PDF) |
 | 06 | Intercambios | Parcial (recepción y entrega con 418; falta conciliación física contra electrónica) |
-| 07 | Centro EDI | Parcial (417, 418 y 997) |
+| 07 | Centro EDI | **Mayormente hecho** (editor de 3 paneles, autorización, conciliación, correcciones como copia, comparación; validación de contenido solo 417 y 418: faltan las guías de 404, 322 y 214) |
 | 08 | Documentación | **Hecho** (folios, versiones, firmas internas, autollenado, plantillas importables; falta exportar a Word) |
 | 09 | Distribución de equipo | Parcial (pedidos y asignación) |
 | 10 | Logística y planeación | Falta (Gantt, CPM, calendario) |
@@ -145,7 +145,7 @@ movimientos, bitácora, reportes básicos y EDI básico con validación.
 Pendiente del MVP:
 
 1. ~~Administración documental: folios, plantillas, versiones y PDF.~~ Hecho.
-2. **Centro EDI:** editor de tres paneles con estados completos, y lectura de 404, 322 y 214.
+2. ~~Centro EDI: editor de tres paneles con estados completos.~~ Hecho. Falta validar el contenido de 404, 322 y 214 (requiere sus guías).
 3. **Filtros y frescura de datos del tablero.**
 
 ## 9. Dependencias externas
@@ -163,7 +163,7 @@ Pendiente del MVP:
 
 - Básculas e inspección (**hecho hoy**).
 - Documentación con folios y plantillas imprimibles, con la leyenda «sin validez oficial» (**hecho**).
-- Editor EDI de tres paneles y estados de procesamiento.
+- Editor EDI de tres paneles y estados de procesamiento (**hecho**).
 - Locomotoras como equipo, y peso y longitud del tren.
 - Pizarras a pantalla completa con rotación.
 - Autocapacitación con banco de preguntas y QR.
@@ -181,7 +181,7 @@ Las duraciones son en semanas de una persona desarrolladora, con revisión de la
 |---|---|---|---|---|---|
 | A ★ | Diagnóstico, respaldo y báscula | 1 | — | Este documento y el módulo Básculas | Pruebas verdes y revisión en el navegador |
 | B ★ | Documentación ferroviaria (folios, plantillas, versiones, impresión) — **hecho** | 3 | A | Módulo Documentos | Folio único, historial de versiones, leyenda sin validez oficial |
-| C ★ | Centro EDI: editor de 3 paneles y estados completos | 4 | A | Editor EDI | Original intacto; recepción, validación y autorización por separado |
+| C ★ | Centro EDI: editor de 3 paneles y estados completos — **hecho** | 4 | A | Editor EDI | Original intacto; recepción, validación y autorización por separado |
 | D | Lectura de 404, 322 y 214 | 3 | C y guías de socios | Validadores | Pasa archivos de ejemplo de cada socio |
 | E | Locomotoras, peso y longitud del tren | 2 | A | Tren con locomotoras | El consist calcula toneladas y metros |
 | F | Tablero con filtros y frescura | 2 | A | Centro de control | Cada indicador abre su detalle y muestra la hora del dato |

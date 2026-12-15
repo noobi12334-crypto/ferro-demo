@@ -658,3 +658,20 @@ body.arrastrando, body.arrastrando * { cursor: grabbing !important; user-select:
 .firma small{color:var(--suave)}.doc-leyenda{margin-top:16px;font-size:12px;color:var(--suave);border-top:1px solid var(--borde);padding-top:8px}
 .doc-sello{position:absolute;top:40%;left:50%;transform:translate(-50%,-50%) rotate(-18deg);font-size:64px;font-weight:800;color:#c6282840;border:6px solid #c6282840;padding:4px 20px;pointer-events:none}
 @media print{.hoja-doc{box-shadow:none;border:0;max-width:none}.doc-campo input,.doc-campo textarea{border:0;padding:0}}
+.edi-botones{margin-bottom:10px;gap:8px;flex-wrap:wrap}
+.edi-editor{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr) minmax(0,1fr);gap:10px;align-items:start}
+.edi-editor>section{margin:0;min-width:0;max-height:72vh;overflow:auto}.edi-editor h3{margin:4px 0 8px;font-size:15px}
+.edi-original{white-space:pre-wrap;word-break:break-all;font-size:12.5px;line-height:1.55;margin:0}
+.edi-trozo{cursor:pointer;border-radius:3px}.edi-trozo:hover{background:color-mix(in srgb,var(--acento) 12%,transparent)}
+.edi-trozo.con-hallazgo{text-decoration:underline wavy #c62828;text-underline-offset:3px}
+.edi-trozo.sel,.edi-seg.sel{background:color-mix(in srgb,var(--acento) 22%,transparent);outline:2px solid var(--acento)}
+.edi-seg{border:1px solid var(--borde);border-radius:6px;padding:6px 8px;margin-bottom:6px;cursor:pointer}
+.edi-seg.con-hallazgo{border-left:4px solid #c62828}.edi-seg-cab{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
+.edi-num{color:var(--suave);font-size:12px;min-width:22px}.edi-marca{margin-left:auto;color:#c62828;font-size:12px;font-weight:700}
+.edi-seg dl{display:grid;grid-template-columns:auto 1fr;gap:1px 10px;margin:6px 0 0 30px;font-size:13px}.edi-seg dt{color:var(--suave)}.edi-seg dd{margin:0;word-break:break-word}
+.edi-obs .hallazgo{cursor:pointer}.edi-obs .hallazgo.sel{outline:2px solid var(--acento)}
+.edi-estados{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;font-size:14px}.edi-estados dt{color:var(--suave)}.edi-estados dd{margin:0}
+.edi-flujo{padding-left:20px;font-size:13px}.edi-comparar{margin-top:10px}.edi-comparar .fila{gap:8px;flex-wrap:wrap;margin:8px 0}
+.edi-dif tr.cambiado td{background:#f9a8251f}.edi-dif tr.agregado td{background:#2e7d321f}.edi-dif tr.quitado td{background:#c628281f}.edi-dif tr.igual td{color:var(--suave)}
+.edi-dif ul{margin:0;padding-left:18px}
+@media (max-width:1100px){.edi-editor{grid-template-columns:1fr}.edi-editor>section{max-height:none}}

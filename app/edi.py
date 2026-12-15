@@ -4,19 +4,22 @@
 2) Reglas tomadas de las guías de implementación de CN, versión 8030, para 417 y 418.
    «error» = la guía lo declara o lo limita expresamente; «aviso» = diferencia con su ejemplo.
 3) Procesamiento: 418 crea un consist anticipado, 417 crea una guía de llegada, 997 actualiza lo enviado.
+4) Flujo separado en tres planos: técnico (recibido / generado), funcional (validación y acuse 997) y operativo
+   (conciliación física). Un saliente se autoriza antes de marcarse enviado; un 997 nunca concilia por sí solo.
+5) El mensaje original nunca se modifica: una corrección es un mensaje nuevo ligado al original.
 
 No transmite nada: los mensajes salientes quedan como archivo para enviarse por el canal autorizado.
 """
 import json
 from datetime import datetime, timezone
 from .nucleo import (C, ReglaError, accion, actualizar, ahora, filas, insertar, parametro, transaccion, una, vista, hoy)
-from . import reglas
+from . import reglas, edi_lectura
 from .patio import buscar_carro
 
 NOMBRES = {"404": "Información de embarque", "410": "Facturación", "417": "Guía ferroviaria entre transportistas",
     "418": "Consist anticipado de intercambio", "419": "Solicitud de loteo", "420": "Instrucciones de loteo",
     "422": "Pedido de equipo", "423": "Lista de maniobras industriales", "424": "Datos de equipo", "425": "Solicitud de guía",
-    "426": "Guía de ingresos interlineal", "460": "Distribución de precios", "824": "Aviso de aplicación", "997": "Acuse funcional"}
+    "426": "Guía de ingresos interlineal", "322": "Actividad de terminal e intercambio", "214": "Estado del transporte", "460": "Distribución de precios", "824": "Aviso de aplicación", "997": "Acuse funcional"}
 
 def hallazgo(codigo, mensaje, sugerencia, segmento=None, nivel="error"):
     return {"codigo": codigo, "mensaje": mensaje, "sugerencia": sugerencia, "segmento": segmento, "nivel": nivel}
@@ -228,8 +231,15 @@ def analizar(texto):
             else:
                 t["errores"].append(hallazgo("VERSION", f"Versión {t['version'] or 'no indicada'}: solo hay guía para la 8030; no se revisó el contenido.",
                                              "Confirma la versión con el socio.", None, "aviso"))
+        elif t["tipo"] != "997":
+            t["errores"].append(hallazgo("GUIA", f"No hay guía de implementación cargada para el {t['tipo']}: solo se revisó la estructura del sobre.",
+                                         "Pide al socio su guía de implementación para validar el contenido.", None, "aviso"))
         t["equipos"] = [{"inicial": _el(s, 1), "numero": _el(s, 2)} for s in t["segmentos"] if s[0] in ("N7", "W2")]
     return a
+
+OPERATIVOS = {"417", "418"}             # tipos que describen equipo físico: quedan por conciliar
+def _operativo(tipos):
+    return "pendiente_conciliacion" if set(tipos) & OPERATIVOS else "no_aplica"
 
 def todos(a):
     return a["errores"] + [e for g in a["grupos"] for e in g["errores"]] + [e for t in a["transacciones"] for e in t["errores"]]
@@ -289,11 +299,11 @@ def guardar_saliente(con, u, receptor, tipo, funcional, cuerpo):
     texto = sobre(emisor, receptor, control, funcional, [(tipo, cuerpo)])
     a = analizar(texto)
     mid = insertar(con, "mensaje_edi", {"direccion": "saliente", "emisor": emisor, "receptor": receptor, "control": f"{control:09d}",
-        "grupo": str(control), "tipos": tipo, "estado": "con_errores" if graves(a) else "listo", "original": texto,
-        "resultado": json.dumps(a, ensure_ascii=False), "usuario": u["nombre"], "fecha": ahora()})
+        "grupo": str(control), "tipos": tipo, "estado": "con_errores" if graves(a) else "pendiente_autorizacion", "original": texto,
+        "resultado": json.dumps(a, ensure_ascii=False), "usuario": u["nombre"], "fecha": ahora(), "operativo": _operativo([tipo])})
     n = len(todos(a))
     return {"mensaje": f"Mensaje EDI #{mid} ({tipo}) generado para {receptor} y NO transmitido." +
-            (f" Tiene {n} observaciones contra la guía: revísalas en el Centro EDI." if n else ""), "ir": mid}
+            (f" Tiene {n} observaciones contra la guía: revísalas en el Centro EDI." if n else " Queda pendiente de autorización."), "ir": mid}
 
 ID = [C("id", "Registro", "entero", True, valor="oculto")]
 
@@ -450,7 +460,8 @@ def procesar_997(con, u, t, emisor, mid):
         return f"997 del grupo {_el(ak1, 2)}: no hay un saliente que corresponda."
     estado = {"A": "aceptado", "E": "aceptado_con_avisos", "P": "aceptado_parcial"}.get(_el(ak9, 1), "rechazado")
     actualizar(con, "mensaje_edi", r["id"], {"estado": estado, "acusado": 1})
-    return f"El saliente #{r['id']} quedó {estado.replace('_', ' ')}."
+    return (f"El saliente #{r['id']} quedó {estado.replace('_', ' ')}. Es un acuse funcional: no confirma que la operación "
+            "ocurrió físicamente.")
 
 PROCESADORES = {"417": procesar_417, "418": procesar_418, "997": procesar_997}
 
@@ -490,50 +501,191 @@ def recibir(con, u, d):
     notas = [f"Ya recibido como mensaje #{dup['id']}: no se procesó de nuevo."] if dup else procesar(con, u, mid, a)
     estado = "duplicado" if dup else ("con_errores" if graves(a) else "procesado")
     acuse = None if dup else generar_997(a, siguiente_control(con))
-    actualizar(con, "mensaje_edi", mid, {"estado": estado, "resultado": json.dumps({**a, "notas": notas, "conciliacion": conc, "acuse_997": acuse}, ensure_ascii=False)})
+    actualizar(con, "mensaje_edi", mid, {"estado": estado, "operativo": _operativo(t["tipo"] for t in a["transacciones"]) if estado == "procesado" else "no_aplica",
+                                         "resultado": json.dumps({**a, "notas": notas, "conciliacion": conc, "acuse_997": acuse}, ensure_ascii=False)})
     return {"mensaje": f"Mensaje #{mid}: {estado.replace('_', ' ')}. " + " ".join(notas), "ir": mid}
 
 @accion("edi", "reprocesar", "Reprocesar", "edi", ID, "Vuelve a validar y aplicar un entrante, por ejemplo tras completar catálogos.", oculta=True)
 def reprocesar(con, u, d):
     r = una(con, "SELECT * FROM mensaje_edi WHERE id=?", d["id"], error="Mensaje inexistente.")
-    if r["direccion"] != "entrante" or r["estado"] == "duplicado":
-        raise ReglaError("Solo se reprocesan entrantes que no sean duplicados.")
+    if r["direccion"] != "entrante" or r["estado"] in ("duplicado", "correccion"):
+        raise ReglaError("Solo se reprocesan entrantes recibidos: no duplicados ni borradores de corrección.")
     a = analizar(r["original"])
     notas = procesar(con, u, r["id"], a)
     previo = json.loads(r["resultado"])
     previo.update(a, notas=notas, conciliacion=conciliar(con, a))
-    actualizar(con, "mensaje_edi", r["id"], {"estado": "con_errores" if graves(a) else "procesado", "resultado": json.dumps(previo, ensure_ascii=False)})
+    estado = "con_errores" if graves(a) else "procesado"
+    cambios = {"estado": estado, "resultado": json.dumps(previo, ensure_ascii=False)}
+    if estado == "procesado" and r["operativo"] not in ("conciliado", "con_discrepancias"):
+        cambios["operativo"] = _operativo(t["tipo"] for t in a["transacciones"])
+    actualizar(con, "mensaje_edi", r["id"], cambios)
     return {"mensaje": " ".join(notas), "ir": r["id"]}
+
+def _mensaje(con, ident):
+    return una(con, "SELECT * FROM mensaje_edi WHERE id=?", ident, error="Mensaje inexistente.")
+
+@accion("edi", "autorizar", "Autorizar para transmisión", "edi", ID + [C("nota", "Nota de la revisión (opcional)")],
+        "Confirma que revisaste el mensaje. Lo autoriza una persona distinta de quien lo generó (el administrador puede hacerlo en la demostración).",
+        oculta=True)
+def autorizar(con, u, d):
+    r = _mensaje(con, d["id"])
+    if r["direccion"] != "saliente" or r["estado"] not in ("pendiente_autorizacion", "listo"):
+        raise ReglaError("Solo se autoriza un saliente pendiente de autorización (sin errores).")
+    if r["usuario"] == u["nombre"] and u["rol"] != "admin":
+        raise ReglaError("Lo debe autorizar una persona distinta de quien lo generó.")
+    actualizar(con, "mensaje_edi", r["id"], {"estado": "autorizado", "autorizado_por": u["nombre"], "autorizado_en": ahora(),
+                                             "motivo": d.get("nota") or r["motivo"]})
+    return {"mensaje": f"Mensaje #{r['id']} autorizado para transmisión. Envíalo por el canal autorizado y luego márcalo como enviado.", "ir": r["id"]}
 
 @accion("edi", "marcar_enviado", "Marcar como enviado", "edi", ID + [C("canal", "Canal autorizado y folio de envío", req=True)],
         "Úsalo solo después de enviarlo de verdad: el sistema no transmite.", oculta=True)
 def marcar_enviado(con, u, d):
-    r = una(con, "SELECT * FROM mensaje_edi WHERE id=?", d["id"], error="Mensaje inexistente.")
-    if r["direccion"] != "saliente" or r["estado"] != "listo":
-        raise ReglaError("Solo un saliente «listo» puede marcarse como enviado.")
-    actualizar(con, "mensaje_edi", r["id"], {"estado": "enviado"})
+    r = _mensaje(con, d["id"])
+    if r["direccion"] != "saliente" or r["estado"] != "autorizado":
+        raise ReglaError("Solo un saliente autorizado puede marcarse como enviado.")
+    actualizar(con, "mensaje_edi", r["id"], {"estado": "enviado", "enviado_por": u["nombre"], "enviado_en": ahora(), "canal": d["canal"]})
+    return {"mensaje": f"Mensaje #{r['id']} marcado como enviado. Falta el acuse 997 del socio y, después, la conciliación física.", "ir": r["id"]}
+
+NO_CONCILIABLES = ("pendiente_autorizacion", "listo", "con_errores", "autorizado", "correccion", "reemplazado")
+
+@accion("edi", "conciliar", "Conciliar con lo físico", "edi",
+        ID + [C("resultado", "Resultado", req=True, opciones=[("conciliado", "Coincide con lo físico"), ("con_discrepancias", "Hay discrepancias")]),
+              C("nota", "Qué se revisó o qué no coincide")],
+        "La aceptación operativa: compara el mensaje con lo que se vio en patio o vía. Un acuse 997 no la sustituye.", oculta=True)
+def conciliar_mensaje(con, u, d):
+    r = _mensaje(con, d["id"])
+    if r["operativo"] not in ("pendiente_conciliacion", "con_discrepancias"):
+        raise ReglaError("Este mensaje no tiene conciliación operativa pendiente.")
+    if r["direccion"] == "saliente" and r["estado"] in NO_CONCILIABLES:
+        raise ReglaError("Primero hay que enviarlo: no se concilia lo que no se ha transmitido.")
+    if d["resultado"] == "con_discrepancias" and not d.get("nota"):
+        raise ReglaError("Describe las discrepancias en la nota.")
+    a = analizar(r["original"])
+    conc = conciliar(con, a)
+    faltan = [f"{c['inicial']} {c['numero']}" for c in conc if not c["en_inventario"]]
+    actualizar(con, "mensaje_edi", r["id"], {"operativo": d["resultado"], "conciliado_por": u["nombre"], "conciliado_en": ahora(),
+                                             "conciliacion_nota": d.get("nota")})
+    aviso = (f" Ojo: {len(faltan)} de {len(conc)} equipos no están en línea en el inventario ({', '.join(faltan[:6])}{'…' if len(faltan) > 6 else ''})."
+             if r["direccion"] == "entrante" and faltan else "")
+    return {"mensaje": f"Mensaje #{r['id']}: {'conciliado' if d['resultado'] == 'conciliado' else 'registrado con discrepancias'}.{aviso}", "ir": r["id"]}
+
+@accion("edi", "corregir", "Crear corrección", "edi",
+        ID + [C("mensaje", "Mensaje corregido (copia; el original no cambia)", "area", True), C("motivo", "Qué se corrigió y por qué", req=True)],
+        "Se guarda como un mensaje nuevo ligado al original. Un saliente corregido vuelve a pedir autorización; "
+        "un entrante corregido queda como borrador para pedir el reenvío al socio y no se aplica.", oculta=True)
+def corregir(con, u, d):
+    r = _mensaje(con, d["id"])
+    texto = edi_lectura.validar_texto(d["mensaje"])
+    if texto.strip() == r["original"].strip():
+        raise ReglaError("La corrección es igual al original: no hay cambios.")
+    a = analizar(texto)
+    tipos = [t["tipo"] for t in a["transacciones"]]
+    saliente = r["direccion"] == "saliente"
+    nuevo = insertar(con, "mensaje_edi", {"direccion": r["direccion"], "emisor": a["emisor"], "receptor": a["receptor"], "control": a["control"],
+        "grupo": a["grupos"][0]["control"] if a["grupos"] else None, "tipos": ",".join(tipos),
+        "estado": ("con_errores" if graves(a) else "pendiente_autorizacion") if saliente else "correccion", "original": texto,
+        "resultado": json.dumps(a, ensure_ascii=False), "usuario": u["nombre"], "fecha": ahora(),
+        "operativo": _operativo(tipos) if saliente else "no_aplica", "deriva_de": r["id"], "motivo": d["motivo"]})
+    if saliente and r["estado"] in ("pendiente_autorizacion", "listo", "con_errores", "autorizado"):
+        actualizar(con, "mensaje_edi", r["id"], {"estado": "reemplazado", "operativo": "no_aplica"})
+    n = graves(a)
+    return {"mensaje": f"Corrección guardada como mensaje #{nuevo}; el #{r['id']} se conserva sin cambios." +
+            (f" Todavía tiene {n} error{'es' if n != 1 else ''}." if n else "") +
+            ("" if saliente else " Es un borrador: no se aplica al inventario."), "ir": nuevo}
+
+ESTADOS = {"recibido": "Recibido", "procesado": "Validado", "duplicado": "Duplicado (no procesado)",
+           "pendiente_autorizacion": "Pendiente de autorización", "listo": "Pendiente de autorización", "autorizado": "Autorizado para transmisión",
+           "enviado": "Enviado", "aceptado": "Acuse recibido: aceptado", "aceptado_con_avisos": "Acuse recibido: aceptado con avisos",
+           "aceptado_parcial": "Acuse recibido: aceptado en parte", "rechazado": "Acuse recibido: rechazado",
+           "correccion": "Borrador de corrección", "reemplazado": "Reemplazado por una corrección"}
+OPERATIVO = {"pendiente_conciliacion": "Pendiente de conciliación", "conciliado": "Conciliado", "con_discrepancias": "Con discrepancias",
+             "no_aplica": "No aplica"}
+
+def estado_texto(r, avisos=False):
+    if r["estado"] == "con_errores":
+        return "Rechazado (con errores)" if r["direccion"] == "entrante" else "Con errores: no se puede autorizar"
+    if r["estado"] == "procesado" and avisos:
+        return "Validado con advertencias"
+    return ESTADOS.get(r["estado"], r["estado"].replace("_", " "))
+
+PENDIENTES = {"autorizar": "estado IN ('pendiente_autorizacion','listo')", "enviar": "estado='autorizado'",
+              "conciliar": "operativo IN ('pendiente_conciliacion','con_discrepancias')", "errores": "estado='con_errores'"}
 
 @vista("edi", "mensajes", "Entrantes y salientes", permiso="edi",
-       filtros=[C("direccion", "Sentido", opciones=[("entrante", "Entrantes"), ("saliente", "Salientes")]), C("tipo", "Tipo (417, 418, 997…)")],
-       fila=[("ver_edi", "Abrir"), ("edi.reprocesar", "Reprocesar", {"Sentido": "entrante"}), ("edi.marcar_enviado", "Marcar enviado", {"Estado": "listo"})],
-       nota="Los salientes se generan en modo prueba y no se transmiten. Ningún mensaje queda certificado hasta probarlo con cada socio.")
+       filtros=[C("direccion", "Sentido", opciones=[("entrante", "Entrantes"), ("saliente", "Salientes")]), C("tipo", "Tipo (417, 418, 997…)"),
+                C("pendiente", "Pendientes", opciones=[("autorizar", "Por autorizar"), ("enviar", "Autorizados por enviar"),
+                                                       ("conciliar", "Por conciliar"), ("errores", "Con errores")])],
+       fila=[("ver_edi", "Abrir"), ("edi.reprocesar", "Reprocesar", {"_reprocesable": True}),
+             ("edi.autorizar", "Autorizar", {"Estado": "Pendiente de autorización"}),
+             ("edi.marcar_enviado", "Marcar enviado", {"Estado": "Autorizado para transmisión"})],
+       nota="Los salientes se generan en modo prueba y no se transmiten. Ningún mensaje queda certificado hasta probarlo con cada socio. "
+            "Un acuse 997 es aceptación funcional; la operativa se registra al conciliar.")
 def mensajes(con, f):
     sql, args = "SELECT * FROM mensaje_edi WHERE 1=1", []
     if f.get("direccion"):
         sql += " AND direccion=?"; args.append(f["direccion"])
     if f.get("tipo"):
         sql += " AND ','||tipos||',' LIKE ?"; args.append(f"%,{f['tipo']},%")
-    out = [{"_id": r["id"], "#": r["id"], "Sentido": r["direccion"], "Emisor": r["emisor"], "Receptor": r["receptor"], "Tipos": r["tipos"],
-            "Control": r["control"], "Estado": r["estado"].replace("_", " "), "Acuse": "Sí" if r["acusado"] else "",
-            "Fecha (UTC)": r["fecha"][:16].replace("T", " ")} for r in con.execute(sql + " ORDER BY id DESC LIMIT 300", args)]
-    return {"filas": out, "resumen": [("Mensajes", len(out)), ("Con errores", sum(r["Estado"] == "con errores" for r in out)),
-                                      ("Listos para enviar", sum(r["Estado"] == "listo" for r in out))]}
+    if f.get("pendiente") in PENDIENTES:
+        sql += " AND " + PENDIENTES[f["pendiente"]]
+    out = []
+    for r in con.execute(sql + " ORDER BY id DESC LIMIT 300", args):
+        avisos = r["estado"] == "procesado" and any(e["nivel"] != "error" for e in todos_seguro(r["resultado"]))
+        out.append({"_id": r["id"], "_reprocesable": r["direccion"] == "entrante" and r["estado"] in ("procesado", "con_errores", "recibido"),
+                    "#": r["id"], "Sentido": r["direccion"], "Emisor": r["emisor"], "Receptor": r["receptor"], "Tipos": r["tipos"],
+                    "Control": r["control"], "Estado": estado_texto(r, avisos), "Acuse 997": "Sí" if r["acusado"] else "",
+                    "Operativo": OPERATIVO.get(r["operativo"], "—"), "Corrige a": f"#{r['deriva_de']}" if r["deriva_de"] else "",
+                    "Fecha (UTC)": r["fecha"][:16].replace("T", " ")})
+    return {"filas": out, "resumen": [("Mensajes", len(out)), ("Con errores", sum(r["Estado"].startswith(("Rechazado", "Con errores")) for r in out)),
+                                      ("Por autorizar", sum(r["Estado"] == "Pendiente de autorización" for r in out)),
+                                      ("Por conciliar", sum(r["Operativo"] == "Pendiente de conciliación" for r in out))]}
+
+def todos_seguro(resultado):
+    try:
+        x = json.loads(resultado or "{}")
+        return todos(x) if "errores" in x else []
+    except (ValueError, KeyError, TypeError):
+        return []
 
 def detalle(con, mid):
-    r = una(con, "SELECT * FROM mensaje_edi WHERE id=?", mid, error="Mensaje inexistente.")
+    r = _mensaje(con, mid)
     x = json.loads(r["resultado"])
+    hallazgos = todos(x) if "errores" in x else []
+    try:
+        segs, a = separar(r["original"]), analizar(r["original"])
+    except ReglaError as e:
+        segs, a = [], None
+        hallazgos = hallazgos or [hallazgo("LECTURA", str(e), "Revisa que el archivo sea X12 completo.")]
+    relacion = filas(con, """SELECT id, direccion, tipos, estado, fecha, deriva_de FROM mensaje_edi
+                             WHERE id<>? AND (id=? OR deriva_de=? OR (tipos=? AND (emisor=? OR receptor=?))) ORDER BY id DESC LIMIT 25""",
+                     r["id"], r["deriva_de"] or 0, r["id"], r["tipos"], r["emisor"], r["receptor"])
+    flujo = [(t, por, en) for t, por, en in (("Generado" if r["direccion"] == "saliente" else "Recibido", r["usuario"], r["fecha"]),
+             ("Autorizado", r["autorizado_por"], r["autorizado_en"]), ("Enviado" + (f" por {r['canal']}" if r["canal"] else ""), r["enviado_por"], r["enviado_en"]),
+             (OPERATIVO.get(r["operativo"], "") + (f": {r['conciliacion_nota']}" if r["conciliacion_nota"] else ""), r["conciliado_por"], r["conciliado_en"])) if en]
     return {"id": r["id"], "direccion": r["direccion"], "estado": r["estado"], "emisor": r["emisor"], "receptor": r["receptor"],
-            "control": r["control"], "original": r["original"], "hallazgos": todos(x), "notas": x.get("notas", []),
+            "estado_texto": estado_texto(r, any(e["nivel"] != "error" for e in hallazgos)), "operativo": r["operativo"] or "",
+            "operativo_texto": OPERATIVO.get(r["operativo"], "Sin registro (mensaje anterior a esta versión)"),
+            "acusado": bool(r["acusado"]), "deriva_de": r["deriva_de"], "motivo": r["motivo"] or "", "tipos": r["tipos"] or "",
+            "flujo": [{"paso": t, "por": por, "en": en[:16].replace("T", " ")} for t, por, en in flujo],
+            "relacionados": [{"id": x["id"], "texto": f"#{x['id']} {x['direccion']} {x['tipos'] or ''} · {estado_texto(x)}"
+                              + (" (corrección de este)" if x["deriva_de"] == r["id"] else " (original de esta corrección)" if x["id"] == r["deriva_de"] else "")}
+                             for x in relacion],
+            "resumen": edi_lectura.resumen(a, NOMBRES) if a else "No se pudo leer la estructura del mensaje.",
+            "trozos": edi_lectura.trozos(r["original"]),
+            "segmentos": edi_lectura.interpretar(r["original"], segs, hallazgos, NOMBRES),
+            "control": r["control"], "original": r["original"], "hallazgos": hallazgos, "notas": x.get("notas", []),
             "conciliacion": x.get("conciliacion", []), "acuse_997": x.get("acuse_997"),
             "transacciones": [{"tipo": t["tipo"], "nombre": t["nombre"], "segmentos": len(t["segmentos"]), "equipos": len(t.get("equipos", []))}
                               for t in x.get("transacciones", [])]}
+
+def comparar_mensajes(con, a_id, b_id):
+    ra, rb = _mensaje(con, a_id), _mensaje(con, b_id)
+    sa, sb = separar(ra["original"]), separar(rb["original"])
+    dif = edi_lectura.comparar(sa, sb)
+    ea, eb = edi_lectura.equipos(sa), edi_lectura.equipos(sb)
+    fmt = lambda xs: [f"{i} {n}" for i, n in sorted(xs)]
+    return {"a": {"id": ra["id"], "texto": f"#{ra['id']} {ra['direccion']} {ra['tipos'] or ''}"},
+            "b": {"id": rb["id"], "texto": f"#{rb['id']} {rb['direccion']} {rb['tipos'] or ''}"},
+            "diferencias": dif, "cambios": sum(d["op"] != "igual" for d in dif),
+            "equipos_solo_a": fmt(ea - eb), "equipos_solo_b": fmt(eb - ea), "equipos_comunes": len(ea & eb),
+            "nota": "Se comparan segmentos y elementos; los números de control, fechas y horas del sobre suelen cambiar entre envíos."}

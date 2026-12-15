@@ -159,6 +159,51 @@ conserva sus estaciones; ahí la red se agrega con el botón.
   con autorización de Tren Maya.
 - La pantalla de entrada siempre dice que es un prototipo con datos ficticios.
 
+## Centro EDI: editor de tres paneles
+
+Al abrir un mensaje en **Centro EDI → Entrantes y salientes** se ven tres partes lado a lado (en pantallas angostas,
+una debajo de otra):
+
+1. **Original:** el texto exacto, tal como llegó o se generó. **Nunca se modifica.**
+2. **Interpretación:** cada segmento con su nombre en español y sus elementos con valor y significado. Si el
+   programa no conoce el nombre de un elemento, lo muestra como «Elemento NN»; no inventa significados.
+   - La información de autorización y seguridad del ISA (ISA02 e ISA04) se oculta en esta parte.
+3. **Observaciones:**
+   - errores y avisos del validador, con su sugerencia;
+   - una explicación corta del mensaje;
+   - el estado en sus tres planos: técnico, funcional y operativo;
+   - el historial de quién lo autorizó, envió y concilió.
+
+Al tocar un segmento o una observación, se marca en las tres partes.
+
+**Flujo de un saliente**
+
+1. Se genera y queda «pendiente de autorización».
+2. **Otra persona** lo autoriza. En la demostración, el administrador puede autorizar el suyo.
+3. Se envía por el canal autorizado y se marca como enviado, con el folio.
+4. Llega el acuse 997 del socio.
+5. Se **concilia con lo físico**: «coincide» o «hay discrepancias», con una nota.
+
+El 997 es aceptación funcional: el programa nunca lo toma como prueba de que el tren o el carro se entregó.
+
+**Mensajes entrantes:** los 417 y 418 que se aplican quedan «pendientes de conciliación» hasta confirmar lo físico.
+
+**Correcciones:** «Crear corrección» guarda una **copia nueva** ligada al original, con el motivo.
+
+- **Saliente corregido:** vuelve a pedir autorización; el anterior queda como «reemplazado».
+- **Entrante corregido:** queda como borrador para pedir el reenvío al socio y **no se aplica** al inventario.
+
+**Comparar:** «Comparar con otro mensaje» muestra los segmentos que cambiaron, elemento por elemento, y los equipos
+que solo vienen en uno de los dos. Una corrección se compara con su original automáticamente.
+
+**Otras opciones:**
+- La lista filtra pendientes por autorizar, por enviar, por conciliar y con errores.
+- Se puede descargar el original o la interpretación en CSV.
+- Los tipos sin guía de implementación cargada (404, 322, 214…) se leen y se interpretan, pero solo se valida su
+  sobre; el programa lo avisa.
+- Con FerroIA activa, «Explicar con FerroIA» manda el número de mensaje y las observaciones, no el texto con
+  nombres ni direcciones.
+
 ## Documentación ferroviaria
 
 **Documentación → Nuevo documento** (opción `8.13`). Primero se elige el tipo:

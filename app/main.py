@@ -13,7 +13,7 @@ from .nucleo import ReglaError, ACCIONES, VISTAS, FUENTES, MODULOS, puede, exigi
 
 WEB = Path(__file__).resolve().parent.parent / "web"
 ESTATICOS = {"/": ("index.html", "text/html"), "/index.html": ("index.html", "text/html"),
-             "/app.js": ("app.js", "text/javascript"), "/ayuda.js": ("ayuda.js", "text/javascript"), "/opciones.js": ("opciones.js", "text/javascript"), "/arrastre.js": ("arrastre.js", "text/javascript"), "/drawer.js": ("drawer.js", "text/javascript"), "/documentos.js": ("documentos.js", "text/javascript"), "/estilos.css": ("estilos.css", "text/css"),
+             "/app.js": ("app.js", "text/javascript"), "/ayuda.js": ("ayuda.js", "text/javascript"), "/opciones.js": ("opciones.js", "text/javascript"), "/arrastre.js": ("arrastre.js", "text/javascript"), "/drawer.js": ("drawer.js", "text/javascript"), "/documentos.js": ("documentos.js", "text/javascript"), "/edi.js": ("edi.js", "text/javascript"), "/estilos.css": ("estilos.css", "text/css"),
              "/marca.css": ("marca.css", "text/css"), "/logo.png": ("logo.png", "image/png"),
              "/manifest.json": ("manifest.json", "application/manifest+json"),
              "/icono-192.png": ("icono-192.png", "image/png"), "/icono-512.png": ("icono-512.png", "image/png")}
@@ -177,9 +177,16 @@ class Aplicacion:
         exigir(u, "edi")
         return edi.detalle(con, int(pet["param"]))
 
+    def edi_comparar(self, con, u, b, pet):
+        exigir(u, "edi")
+        try:
+            return edi.comparar_mensajes(con, int(pet["consulta"].get("a", "")), int(pet["consulta"].get("b", "")))
+        except ValueError:
+            raise ReglaError("Elige los dos mensajes que quieres comparar.", 400)
+
     def resolver(self, metodo, ruta):
         fijas = {("POST", "/api/entrar"): (self.entrar, True), ("POST", "/api/salir"): (self.salir, False),
-                 ("GET", "/api/menu"): (self.menu, False), ("GET", "/api/patio"): (self.patio_grafico, False),
+                 ("GET", "/api/menu"): (self.menu, False), ("GET", "/api/edi_comparar"): (self.edi_comparar, False), ("GET", "/api/patio"): (self.patio_grafico, False),
                  ("GET", "/api/buscar"): (self.buscar, False),
                  ("GET", "/api/ayuda"): (self.ayuda, False), ("GET", "/api/alertas"): (self.avisos, False), ("POST", "/api/asistente"): (self.preguntar, False),
                  ("POST", "/api/ia"): (self.preguntar_ia, False), ("POST", "/api/ia/reiniciar"): (self.reiniciar_ia, False)}

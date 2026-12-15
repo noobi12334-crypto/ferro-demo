@@ -140,6 +140,8 @@ def test_997_actualiza_saliente(con):
     a = edi.analizar(saliente["original"])
     a["errores"] = []
     acuse = edi.generar_997(a, 5555)        # lo que respondería el socio
+    assert saliente["estado"] == "pendiente_autorizacion"
+    ejecutar(con, ADMIN, "edi.autorizar", {"id": saliente["id"]})
     ejecutar(con, ADMIN, "edi.marcar_enviado", {"id": saliente["id"], "canal": "VAN folio 1"})
     ejecutar(con, ADMIN, "edi.recibir", {"mensaje": acuse})
     assert uno(con, "SELECT estado FROM mensaje_edi WHERE id=?", saliente["id"])["estado"] == "aceptado"

@@ -173,6 +173,9 @@ COLUMNAS_RED = {
     "estacion": [("tipo", "TEXT NOT NULL DEFAULT 'estacion'"), ("tramo_id", "INTEGER REFERENCES tramo(id)"), ("km", "REAL"),
                  ("municipio", "TEXT"), ("especialidad", "TEXT"), ("activa", "INTEGER NOT NULL DEFAULT 1")],
     "cliente": [("rfc", "TEXT"), ("sector", "TEXT"), ("contacto", "TEXT"), ("telefono", "TEXT"), ("correo", "TEXT")],
+    "mensaje_edi": [("operativo", "TEXT"), ("autorizado_por", "TEXT"), ("autorizado_en", "TEXT"), ("enviado_por", "TEXT"),
+                    ("enviado_en", "TEXT"), ("canal", "TEXT"), ("conciliado_por", "TEXT"), ("conciliado_en", "TEXT"),
+                    ("conciliacion_nota", "TEXT"), ("deriva_de", "INTEGER REFERENCES mensaje_edi(id)"), ("motivo", "TEXT")],
     "mercancia": [("onu", "TEXT"), ("nombre_envio", "TEXT"), ("clase", "TEXT"), ("riesgo_secundario", "TEXT"),
                   ("grupo_embalaje", "TEXT"), ("gre", "TEXT")],
 }

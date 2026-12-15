@@ -150,6 +150,15 @@ COLUMNAS_RED = {
     "estacion": [("tipo", "TEXT NOT NULL DEFAULT 'estacion'"), ("tramo_id", "INTEGER REFERENCES tramo(id)"), ("km", "REAL"),
                  ("municipio", "TEXT"), ("especialidad", "TEXT"), ("activa", "INTEGER NOT NULL DEFAULT 1")],
     "cliente": [("rfc", "TEXT"), ("sector", "TEXT"), ("contacto", "TEXT"), ("telefono", "TEXT"), ("correo", "TEXT")],
+    "mercancia": [("onu", "TEXT"), ("nombre_envio", "TEXT"), ("clase", "TEXT"), ("riesgo_secundario", "TEXT"),
+                  ("grupo_embalaje", "TEXT"), ("gre", "TEXT")],
+}
+# Datos ONU de las mercancías peligrosas de demostración (públicos: número ONU, clase, grupo y guía GRE)
+PELIGROSAS_DEMO = {
+    "4900001": ("1203", "GASOLINA", "3", None, "II", "128"),
+    "4900002": ("1202", "COMBUSTIBLE DIÉSEL", "3", None, "III", "128"),
+    "4900003": ("1075", "GASES DE PETRÓLEO LICUADOS", "2.1", None, None, "115"),
+    "4900004": ("2014", "PERÓXIDO DE HIDRÓGENO EN SOLUCIÓN ACUOSA", "5.1", "8", "II", "140"),
 }
 
 def preparar_red(con):
@@ -161,6 +170,11 @@ def preparar_red(con):
                 con.execute(f"ALTER TABLE {tabla} ADD COLUMN {nombre} {tipo}")
                 if (tabla, nombre) == ("estacion", "tipo"):      # base anterior: los intercambios ya se conocían
                     con.execute("UPDATE estacion SET tipo='conexion' WHERE intercambio=1")
+                if (tabla, nombre) == ("mercancia", "gre"):      # base anterior: completa el combustible de demostración
+                    onu, envio, clase, sec, grupo, gre = PELIGROSAS_DEMO["4900001"]
+                    con.execute("""UPDATE mercancia SET onu=?, nombre_envio=?, clase=?, riesgo_secundario=?, grupo_embalaje=?, gre=?
+                                   WHERE stcc='4900001' AND descripcion='COMBUSTIBLE (DEMO)' AND peligrosa=1""",
+                                (onu, envio, clase, sec, grupo, gre))
 
 def inicializar(con, clave_demo):
     if con.execute("SELECT 1 FROM sqlite_master WHERE name='usuario'").fetchone():
@@ -218,8 +232,12 @@ def sembrar(con):
     for s, n, socio in [("FDEM", "Tren Maya · carga (prototipo)", 0), ("SOCD", "Ferrocarril socio de demostración", 1)]:
         insertar(con, "ferrocarril", {"scac": s, "nombre": n, "socio_edi": socio})
     for stcc, d, p in [("9900001", "CEMENTO (DEMO)", 0), ("9900002", "GRANO (DEMO)", 0), ("4900001", "COMBUSTIBLE (DEMO)", 1),
-                       ("9900003", "MERCANCIA GENERAL (DEMO)", 0)]:
-        insertar(con, "mercancia", {"stcc": stcc, "descripcion": d, "peligrosa": p})
+                       ("9900003", "MERCANCIA GENERAL (DEMO)", 0), ("4900002", "DIESEL (DEMO)", 1), ("4900003", "GAS LP (DEMO)", 1),
+                       ("4900004", "PEROXIDO DE HIDROGENO (DEMO)", 1)]:
+        datos = {"stcc": stcc, "descripcion": d, "peligrosa": p}
+        if stcc in PELIGROSAS_DEMO:
+            datos.update(zip(("onu", "nombre_envio", "clase", "riesgo_secundario", "grupo_embalaje", "gre"), PELIGROSAS_DEMO[stcc]))
+        insertar(con, "mercancia", datos)
     for cod, d, imp in [("MANIOBRA", "Maniobra especial (valor de ejemplo)", 1500), ("PESAJE", "Pesaje (valor de ejemplo)", 600)]:
         insertar(con, "cargo", {"codigo": cod, "descripcion": d, "importe": imp})
     insertar(con, "demora_regla", {"codigo": "GENERAL", "cliente_id": None, "dias_libres": 2, "tarifa_dia": 1000})

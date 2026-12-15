@@ -123,6 +123,12 @@ TAREAS = [
         "Escribe la identificación, el ferrocarril que lo recibe y la vía.", "Lee el aviso: ahí dice qué carros quedaron fuera y por qué."],
        "formar armar tren salida crear", permiso="mover", accion="trenes.formar",
        tarjeta={"texto": "Formar un tren con los carros de una vía", "icono": "trenes"}),
+    _t("hoja_emergencia", "Ver la hoja de emergencia de un tren", "trenes", "trenes.emergencia",
+       ["Entra a «Trenes e intercambio» y abre la pestaña «Hoja de emergencia».", "Elige el tren arriba, en «Tren».",
+        "Revisa la tarjeta «Separación»: si dice que hay carros que no deben ir juntos, el tren no se puede despachar.",
+        "Presiona «Imprimir» y entrega la hoja a la tripulación."],
+       "peligroso peligrosos material materiales hoja emergencia onu clase gre tripulacion combustible gasolina gas derrame fuga",
+       nota="La separación que revisa el programa es simplificada: confírmala con el área de seguridad."),
     _t("despachar", "Registrar la salida de un tren", "trenes", "trenes.trenes",
        ["En «Trenes y consists» busca el tren «en formación».", "Presiona «Entregar / despachar» y acepta."],
        "despachar salida entregar tren salio intercambio", permiso="confirmar",
@@ -260,6 +266,9 @@ TAREAS = [
 
 # (palabra que se muestra, otras formas de decirla, explicación)
 TERMINOS = [
+    ("Número ONU", "onu,numero onu,un1203", "Número de 4 cifras que identifica un material peligroso en todo el mundo, por ejemplo UN1203 es gasolina. Va en las placas del carro."),
+    ("Clase de riesgo", "clase,clase de peligro,riesgo secundario", "Tipo de peligro del material: 2.1 gas inflamable, 3 líquido inflamable, 5.1 oxidante, 8 corrosivo, etc. Algunas clases no deben ir en carros juntos."),
+    ("Guía GRE", "gre,guia de respuesta,guia de emergencia", "Número de 3 cifras de la Guía de Respuesta en Caso de Emergencia: dice qué hacer si hay fuga, derrame o incendio de ese material."),
     ("Tramo", "ramal,segmento", "Parte de la línea entre dos puntos, por ejemplo Tramo 4 Izamal – Cancún. Un ramal sale de la línea principal, como Poxilá – Progreso."),
     ("Terminal de carga", "terminal,terminal intermodal,multimodal", "Lugar con vías para cargar, descargar y guardar mercancía. Las intermodales también pasan contenedores entre tren y camión."),
     ("Cadenamiento", "kilometro,km,cadenamiento", "Kilómetro de la vía donde está una estación o terminal, contado desde el inicio de su tramo."),

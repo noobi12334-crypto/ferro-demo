@@ -2,7 +2,7 @@
 import json
 from datetime import datetime
 from .nucleo import (C, ReglaError, accion, actualizar, ahora, exigir, filas, fuente, hoy, insertar, si, una, vista)
-from . import reglas
+from . import peligrosos, reglas
 
 RETENCIONES_DE_SEGURIDAD = {"mal_orden", "peligroso", "peso", "embargo", "aduana"}
 
@@ -344,8 +344,11 @@ def composicion(con, f):
         sql += " WHERE t.id=?"; args.append(f["tren"])
     return [{"Tren": f"#{r['tren_id']} {r['identificacion']}", "Sec.": r["secuencia"], "Equipo": f"{r['inicial']} {r['numero']}",
              "AAR": r["tipo_aar"] or "", "L/V": "Cargado" if r["cargado"] else "Vacío", "STCC": r["stcc"] or "",
+             "Peligro": peligrosos.etiqueta(peligrosos.peligro_de(con, r["stcc"])) if r["cargado"] else "",
              "Guía": r["guia_numero"] or "", "Consignatario": r["consignatario"] or ""}
             for r in con.execute(sql + " ORDER BY x.tren_id DESC, x.secuencia", args)]
+
+peligrosos.registrar_hoja()
 
 @accion("trenes", "formar", "Formar tren de salida desde una vía", "mover",
         [C("identificacion", "Identificación del tren", req=True), C("ferrocarril", "Entrega a", req=True, opciones="ferrocarriles"),
@@ -374,7 +377,8 @@ def formar(con, u, d):
         insertar(con, "tren_carro", {"tren_id": tid, "secuencia": i, "inicial": c["inicial"], "numero": c["numero"], "tipo_aar": c["tipo_aar"],
             "cargado": c["cargado"], "stcc": g["stcc"] if g else None, "guia_numero": g["numero"] if g else None,
             "consignatario": g["cons"] if g else None})
-    return {"mensaje": f"Tren #{tid} formado con {len(buenos)} carros." + (" Fuera: " + "; ".join(fuera) if fuera else "")}
+    revision = peligrosos.texto_revision(*peligrosos.revisar_tren(con, tid))
+    return {"mensaje": f"Tren #{tid} formado con {len(buenos)} carros." + (" Fuera: " + "; ".join(fuera) if fuera else "") + revision}
 
 @accion("trenes", "despachar", "Confirmar entrega en intercambio", "confirmar", ID + [FECHA],
         "Registra que los carros salieron de la línea. No autoriza circulación: eso corresponde a despacho.", oculta=True)
@@ -382,6 +386,10 @@ def despachar(con, u, d):
     t = una(con, "SELECT * FROM tren WHERE id=?", d["id"], error="Tren inexistente.")
     if t["direccion"] != "salida" or t["estado"] != "en_formación":
         raise ReglaError("Solo se despacha un tren de salida en formación.")
+    malos, _ = peligrosos.revisar_tren(con, t["id"])
+    if malos:
+        raise ReglaError("Materiales peligrosos que no deben ir juntos: " + "; ".join(malos)
+                         + ". Anula el tren, pon un carro sin peligrosos entre ellos y vuelve a formarlo.")
     fe = fecha_evento(d)
     for x in filas(con, "SELECT * FROM tren_carro WHERE tren_id=?", t["id"]):
         c = buscar_carro(con, x["inicial"], x["numero"])

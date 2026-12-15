@@ -1,6 +1,7 @@
 """Catálogos maestros: alta, cambio, baja con bitácora e importación desde CSV."""
 import csv, io, re, sqlite3
 from .nucleo import C, ReglaError, accion, actualizar, anotar_borrado, fuente, insertar, una, vista
+from .peligrosos import CLASES, GRUPOS, normalizar_mercancia
 
 SI_NO = "casilla"
 TIPOS_VIA = [("recepcion", "Recepción"), ("clasificacion", "Clasificación"), ("carga", "Carga y descarga"), ("cliente", "Espuela de cliente"),
@@ -35,7 +36,10 @@ CATALOGOS = [
     ("sinonimo", "Sinónimos de clientes", [C("texto", "Como llega escrito", req=True), C("cliente_id", "Cliente", "entero", True, "clientes")]),
     ("ferrocarril", "Ferrocarriles y socios EDI", [C("scac", "SCAC", req=True), C("nombre", "Nombre", req=True), C("socio_edi", "Socio EDI", SI_NO),
         C("envia_997", "Enviarle 997", SI_NO)]),
-    ("mercancia", "Mercancías (STCC)", [C("stcc", "STCC", req=True), C("descripcion", "Descripción", req=True), C("peligrosa", "Peligrosa", SI_NO)]),
+    ("mercancia", "Mercancías (STCC)", [C("stcc", "STCC", req=True), C("descripcion", "Descripción", req=True), C("peligrosa", "Peligrosa", SI_NO),
+        C("onu", "Número ONU (si es peligrosa)"), C("nombre_envio", "Nombre de envío"), C("clase", "Clase de riesgo", opciones=CLASES),
+        C("riesgo_secundario", "Riesgo secundario", opciones=CLASES), C("grupo_embalaje", "Grupo de embalaje", opciones=GRUPOS),
+        C("gre", "Guía GRE de emergencia")]),
     ("cargo", "Cargos incidentales", [C("codigo", "Código", req=True), C("descripcion", "Descripción", req=True), C("importe", "Importe", "numero", True)]),
     ("demora_regla", "Reglas de demora", [C("codigo", "Código", req=True), C("cliente_id", "Cliente (vacío = general)", "entero", opciones="clientes"),
         C("dias_libres", "Días libres", "entero", True), C("tarifa_dia", "Tarifa por día", "numero", True)]),
@@ -51,6 +55,8 @@ def _fijar(tabla, titulo, campos):
                 d[k] = d[k].upper()
         if tabla == "mercancia" and not (d["stcc"].isdigit() and len(d["stcc"]) == 7):
             raise ReglaError("El STCC debe tener 7 dígitos.", 400)
+        if tabla == "mercancia" and (error := normalizar_mercancia(d)):
+            raise ReglaError(error, 400)
         if tabla == "cliente" and d.get("cif") and len(d["cif"]) != 13:
             raise ReglaError("El CIF debe tener 13 caracteres.", 400)
         if tabla == "estacion" and "tipo" in d and not d["tipo"]:

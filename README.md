@@ -159,6 +159,22 @@ conserva sus estaciones; ahí la red se agrega con el botón.
   con autorización de Tren Maya.
 - La pantalla de entrada siempre dice que es un prototipo con datos ficticios.
 
+## Materiales peligrosos
+
+- **Catálogo de mercancías:** las peligrosas llevan número ONU, nombre de envío, clase de riesgo, riesgo secundario,
+  grupo de embalaje y la guía GRE (Guía de Respuesta en Caso de Emergencia). Sin esos datos no se guardan, y una guía
+  con una mercancía peligrosa incompleta no se puede emitir.
+- **Al formar un tren:** el programa avisa si dos carros peligrosos que no deben ir juntos quedaron contiguos (por ejemplo
+  gasolina, clase 3, junto a peróxido, clase 5.1) y si un carro peligroso va junto a la locomotora. Con carros
+  incompatibles contiguos el tren **no se puede despachar**: hay que poner un carro sin peligrosos entre ellos.
+- **Hoja de emergencia** (Trenes e intercambio): por tren, la posición de cada carro peligroso con su número ONU, clase,
+  guía GRE, peso y remitente, lista para imprimir y entregar a la tripulación.
+- Los datos de demostración traen gasolina (UN1203), diésel (UN1202), gas LP (UN1075) y peróxido de hidrógeno (UN2014).
+
+La tabla de separación es **simplificada**: no sustituye la NOM ni el reglamento de transporte de materiales
+peligrosos aplicables, y debe revisarse con el área de seguridad antes de usarse en operación. Está en
+`app/peligrosos.py`.
+
 ## Cargar datos reales
 
 - **Catálogos:** en cada pestaña de Catálogos usa «Importar CSV». El primer renglón lleva los nombres de columna.

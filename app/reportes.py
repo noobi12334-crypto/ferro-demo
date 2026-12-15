@@ -106,11 +106,12 @@ def mal_orden(con, f):
 def peligrosos(con, f):
     out = []
     for c in _carros(con, f):
-        g = con.execute("""SELECT g.numero, m.stcc, m.descripcion FROM guia g JOIN mercancia m ON m.stcc=g.stcc WHERE m.peligrosa=1 AND g.inicial=?
+        g = con.execute("""SELECT g.numero, m.* FROM guia g JOIN mercancia m ON m.stcc=g.stcc WHERE m.peligrosa=1 AND g.inicial=?
                            AND g.numero_carro=? AND g.estado IN ('activa','emitida','recibida_edi')""", (c["inicial"], c["numero"])).fetchone()
         if g:
             out.append({"Estación": c["est"], "Vía": c["via"], "Pos.": c["posicion"], "Equipo": f"{c['inicial']} {c['numero']}",
-                        "STCC": g["stcc"], "Mercancía": g["descripcion"], "Guía": g["numero"]})
+                        "STCC": g["stcc"], "ONU": f"UN{g['onu']}" if g["onu"] else "FALTA", "Mercancía": g["nombre_envio"] or g["descripcion"],
+                        "Clase": g["clase"] or "FALTA", "Guía GRE": g["gre"] or "", "Guía": g["numero"]})
     return out
 
 @vista("reportes", "trafico", "Guías por origen y destino", filtros=RANGO)

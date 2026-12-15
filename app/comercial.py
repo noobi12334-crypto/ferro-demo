@@ -44,8 +44,10 @@ def validar_guia(con, g):
     if g["cargado"]:
         if not (g["stcc"] and len(g["stcc"]) == 7 and g["stcc"].isdigit()):
             e.append("El STCC debe tener 7 dígitos.")
-        elif not con.execute("SELECT 1 FROM mercancia WHERE stcc=?", (g["stcc"],)).fetchone():
+        elif not (m := con.execute("SELECT * FROM mercancia WHERE stcc=?", (g["stcc"],)).fetchone()):
             e.append("El STCC no está en el catálogo de mercancías.")
+        elif m["peligrosa"] and not (m["onu"] and m["clase"] and m["gre"]):
+            e.append("La mercancía es peligrosa pero en el catálogo le falta el número ONU, la clase o la guía GRE.")
         if not g["peso_kg"]:
             e.append("Falta el peso.")
     if not g["ruta"]:

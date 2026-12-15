@@ -4,7 +4,7 @@
 let ultimoArrastre = 0;
 document.addEventListener("click", e => { if (Date.now() - ultimoArrastre < 350) { e.stopPropagation(); e.preventDefault(); } }, true);
 
-function arrastrable(el, { etiqueta, destino, soltar }) {
+function arrastrable(el, { etiqueta, destino, alMover, soltar }) {
   el.style.touchAction = "none";
   el.addEventListener("pointerdown", ev => {
     if (ev.button !== 0) return;
@@ -18,12 +18,19 @@ function arrastrable(el, { etiqueta, destino, soltar }) {
       }
       fantasma.style.left = e.clientX + 14 + "px"; fantasma.style.top = e.clientY + 10 + "px";
       const t = document.elementFromPoint(e.clientX, e.clientY)?.closest(destino) || null;
-      if (t !== sobre) { sobre?.classList.remove("destino"); sobre = t; sobre?.classList.add("destino"); }
+      if (t !== sobre) {
+        sobre?.classList.remove("destino", "destino-ok", "destino-lleno");
+        sobre = t;
+        sobre?.classList.add("destino");
+        if (alMover) alMover(sobre, fantasma);
+      }
     };
     const fin = e => {
       el.removeEventListener("pointermove", mueve); el.removeEventListener("pointerup", fin); el.removeEventListener("pointercancel", fin);
       if (!fantasma) return;
-      fantasma.remove(); document.body.classList.remove("arrastrando"); el.classList.remove("levantado"); sobre?.classList.remove("destino");
+      fantasma.remove(); document.body.classList.remove("arrastrando"); el.classList.remove("levantado");
+      sobre?.classList.remove("destino", "destino-ok", "destino-lleno");
+      if (alMover) alMover(null, null);
       ultimoArrastre = Date.now();
       if (e.type === "pointerup" && sobre) soltar(sobre, e);
     };
@@ -40,7 +47,9 @@ function preguntarMovimiento(c, origen, destino) {
     boton.disabled = true;
     try {
       const r = await api("accion/" + accion, { carro_id: c.id, destino_id: destino.id });
-      $("#dialogo").close(); avisar(r.mensaje); await pintar();
+      $("#dialogo").close(); avisar(r.mensaje);
+      await pintar();
+      if (typeof refrescarCajon === "function") await refrescarCajon();
     } catch (e) { error.textContent = e.message; boton.disabled = false; }
   };
   const boton = (accion, texto, principal) => puedeHacer(accion)
@@ -110,10 +119,10 @@ async function pintarArmador(turno) {
     const b = h("button", { type: "button", class: "chip-carro" + (fuera ? " bloqueado" : ""), "data-id": c.id, disabled: !!fuera,
       title: fuera ? "No puede salir: " + c.no_sale.join(", ") : enTren ? "Arrástralo para cambiarlo de lugar. Tócalo para quitarlo." : "Arrástralo al tren o tócalo para agregarlo.",
       "aria-label": enTren ? `${i + 1}: ${nombre}. Quitar del tren` : fuera ? `${nombre}: no puede salir` : `Agregar ${nombre} al tren` },
-      enTren ? h("small", { class: "sec" }, String(i + 1)) : null, iconoCarro(estadoCarro(c)),
+      enTren ? h("small", { class: "sec tabular" }, String(i + 1)) : null, iconoCarro(estadoCarro(c)),
       h("span", { class: "chip-txt" }, h("b", {}, nombre),
-        h("small", {}, [c.tipo_aar || c.tipo, c.cargado ? "cargado" : "vacío", enTren ? "vía " + c.via : ""].filter(Boolean).join(" · ")),
-        c.peligro ? h("small", { class: "chip-peligro" }, c.peligro) : null,
+        h("small", {}, [c.tipo_aar || c.tipo, c.cargado ? "cargado" : "vacío", c.peso_bruto_t ? c.peso_bruto_t + " t" : "", enTren ? "vía " + c.via : ""].filter(Boolean).join(" · ")),
+        c.peligro ? h("small", { class: "chip-peligro" }, "☣ " + c.peligro) : null,
         fuera ? h("small", { class: "chip-motivo" }, "⛔ " + c.no_sale.join(", ")) : null));
     b.onclick = () => enTren ? quitar(c.id) : agregar([c.id]);
     if (!fuera) arrastrable(b, { etiqueta: () => [iconoCarro(estadoCarro(c)), " " + nombre], destino: ".armador-tren .chip-carro, .armador-tren, .armador-origen",
@@ -133,11 +142,22 @@ async function pintarArmador(turno) {
       }));
     const lista = armado.ids.map(id => carros.get(id));
     const metros = lista.reduce((s, c) => s + c.longitud_m, 0);
+    const toneladas = Math.round(lista.reduce((s, c) => s + (c.peso_bruto_t || 0), 0));
     const listo = lista.length && armado.identificacion.trim() && armado.ferrocarril;
+    const avisoLoco = lista.length > 1 && lista[0].peligro && !lista.every(c => c.peligro)
+      ? h("div", { class: "hallazgo" }, h("b", {}, "Aviso: "), `${lista[0].inicial} ${lista[0].numero} (${lista[0].peligro}) va junto a la locomotora.`) : null;
+    const contiguos = [];
+    for (let k = 0; k < lista.length - 1; k++) {
+      if (lista[k].peligro && lista[k + 1].peligro && lista[k].peligro_clase !== lista[k + 1].peligro_clase) {
+        contiguos.push(`${lista[k].inicial} ${lista[k].numero} y ${lista[k + 1].inicial} ${lista[k + 1].numero}`);
+      }
+    }
     tren.replaceChildren(h("h3", {}, "Consist del tren (del frente a la cola)"),
       h("div", { class: "chips consist" }, h("div", { class: "loco", title: "Frente del tren" }, iconoLocomotora(), h("small", {}, "Frente")),
         lista.length ? lista.map((c, i) => chip(c, true, i)) : h("p", { class: "nota vacio-tren" }, "Arrastra aquí los carros, o tócalos en la lista para agregarlos.")),
-      h("p", { class: "armador-resumen" }, `${lista.length} carros · ${lista.filter(c => c.cargado).length} cargados · ${lista.filter(c => !c.cargado).length} vacíos · ${Math.round(metros)} m`
+      avisoLoco,
+      contiguos.length ? h("div", { class: "hallazgo error" }, h("b", {}, "Revisa separación de peligrosos: "), contiguos.join("; ") + " van contiguos.") : null,
+      h("p", { class: "armador-resumen tabular" }, `${lista.length} carros · ${lista.filter(c => c.cargado).length} cargados · ${lista.filter(c => !c.cargado).length} vacíos · ${Math.round(metros)} m · ${toneladas} t`
         + (lista.some(c => c.peligro) ? ` · ${lista.filter(c => c.peligro).length} con material peligroso` : "")),
       h("div", { class: "fila" },
         h("button", { type: "button", disabled: !lista.length, onclick: () => { armado.ids = []; pintarTodo(); } }, "Vaciar"),

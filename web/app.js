@@ -1,12 +1,14 @@
 "use strict";
 const $ = s => document.querySelector(s);
 let menu = null, modulo = null, vista = null, filtros = {}, estacion = "", carroSel = null, pintado = 0;
+let colorPatio = "estado", filtroPatio = "todos", escalaPatio = 4.5, ediBlobUrl = null;
 
 function h(tag, props = {}, ...hijos) {      // crea elementos sin interpretar HTML (evita XSS)
-  const svg = ["svg", "g", "rect", "text", "line", "title", "circle", "path"].includes(tag);   // (canvas y demás: HTML)
+  const svg = ["svg", "g", "rect", "text", "line", "title", "circle", "path"].includes(tag);
   const e = svg ? document.createElementNS("http://www.w3.org/2000/svg", tag) : document.createElement(tag);
   for (const [k, v] of Object.entries(props)) {
-    if (k.startsWith("on")) e[k] = v; else if (v !== false && v !== null && v !== undefined) e.setAttribute(k, v === true ? "" : v);
+    if (k.startsWith("on")) e[k] = v;
+    else if (v !== false && v !== null && v !== undefined) e.setAttribute(k, v === true ? "" : v);
   }
   e.append(...hijos.flat().filter(x => x !== null && x !== undefined && x !== false));
   return e;
@@ -19,7 +21,11 @@ async function api(ruta, cuerpo) {
   const r = await fetch("/api/" + ruta, cuerpo ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(cuerpo) } : {});
   const d = await r.json();
   if (!r.ok) {
-    if (r.status === 401 && ruta !== "entrar") { document.querySelectorAll("dialog[open]").forEach(x => x.close()); $("#app").hidden = true; $("#acceso").hidden = false; }
+    if (r.status === 401 && ruta !== "entrar") {
+      document.querySelectorAll("dialog[open]").forEach(x => x.close());
+      if (typeof cerrarCajon === "function") cerrarCajon();
+      $("#app").hidden = true; $("#acceso").hidden = false;
+    }
     throw new Error(d.error || "Error");
   }
   return d;
@@ -48,7 +54,7 @@ async function abrir(clave, fijos = {}, previos = {}) {
   const campos = f.campos.filter(c => c.valor !== "oculto").map(c => {
     const v = previos[c.nombre] !== undefined ? previos[c.nombre] : c.valor;
     const pista = c.tipo === "casilla" ? null : pistaDe(clave, c.nombre);
-    const grupo = c.tipo === "punto" || c.tipo === "foto";      // varios controles: no van dentro de un <label>
+    const grupo = c.tipo === "punto" || c.tipo === "foto";
     return h(grupo ? "div" : "label", { class: c.tipo === "casilla" ? "casilla" : c.tipo === "area" || grupo ? "ancho campo-" + c.tipo : "" },
       h("span", {}, c.titulo + (c.req ? " *" : "")), control(c, v), pista ? h("small", { class: "pista" }, pista) : null);
   });
@@ -70,6 +76,7 @@ async function abrir(clave, fijos = {}, previos = {}) {
       const r = await api("accion/" + clave, datos);
       $("#dialogo").close(); avisar(r.mensaje);
       if (r.ir) await verEdi(r.ir); else await pintar();
+      if (typeof refrescarCajon === "function") await refrescarCajon();
     } catch (e) { error.textContent = e.message; boton.disabled = false; }
   };
   $("#dialogo").showModal();
@@ -83,10 +90,10 @@ function controlFotos(c) {
   const archivo = h("input", { type: "file", accept: "image/*", capture: "environment", multiple: true, class: "sin-ver", id: "f_" + c.nombre });
   const boton = h("button", { type: "button", onclick: () => archivo.click() }, "📷 Tomar o elegir foto");
   const estado = h("small", { class: "pista" }, `Hasta ${MAX} fotos.`);
-  const pintar = () => {
+  const pintarFotos = () => {
     oculto.value = guardadas.length ? JSON.stringify(guardadas.map(g => g.datos)) : "";
     vistas.replaceChildren(...guardadas.map((g, i) => h("div", { class: "foto-previa" }, h("img", { src: g.url, alt: `Foto ${i + 1}` }),
-      h("button", { type: "button", "aria-label": `Quitar foto ${i + 1}`, onclick: () => { URL.revokeObjectURL(g.url); guardadas.splice(i, 1); pintar(); } }, "✕"))));
+      h("button", { type: "button", "aria-label": `Quitar foto ${i + 1}`, onclick: () => { URL.revokeObjectURL(g.url); guardadas.splice(i, 1); pintarFotos(); } }, "✕"))));
     boton.disabled = guardadas.length >= MAX;
     estado.textContent = guardadas.length >= MAX ? `Ya tienes ${MAX} fotos.` : `Hasta ${MAX} fotos.`;
   };
@@ -102,24 +109,187 @@ function controlFotos(c) {
         guardadas.push({ datos, url: URL.createObjectURL(blob) });
       } catch { avisar("No se pudo leer esa foto. Intenta tomarla otra vez.", true); }
     }
-    archivo.value = ""; pintar();
+    archivo.value = ""; pintarFotos();
   };
   return h("div", { class: "fotos" }, oculto, archivo, boton, estado, vistas);
 }
 
-/* ---------- tablas ---------- */
+/* ---------- tablas inteligentes, píldoras rápidas y orden ---------- */
 const COLUMNAS = { "L/V": "Carga", "Pos.": "Posición", "AAR": "Tipo AAR", "Sec.": "Orden en el tren" };
-function tabla(columnas, filas, botones) {
+
+function claseInsignia(col, val) {
+  const s = String(val ?? "").trim(), l = s.toLowerCase();
+  if (!s) return null;
+  if (col === "L/V") return (l === "cargado" || l === "l") ? "info" : "neutro";
+  if (col === "Mal orden" || col === "Impide salida") return l === "sí" ? "peligro" : "neutro";
+  if (col === "Resultado") return l === "con falla" ? "peligro" : "ok";
+  if (col === "Vigente") return l === "sí" ? "ok" : l === "por vencer" ? "alerta" : "peligro";
+  if (col === "Peligro" || col === "ONU" || col === "Clase") return l.includes("falta") ? "peligro" : "alerta";
+  if (col === "Estado") {
+    if (["con errores", "anulado", "cancelado", "vencida"].includes(l)) return l.includes("error") || l === "vencida" ? "peligro" : "neutro";
+    if (["programado", "anticipado", "en formación", "simulado", "borrador", "recibida edi", "falta documentación"].includes(l)) return "alerta";
+    if (["confirmado", "activa", "emitida", "aceptado", "recibido", "despachado", "disponible", "publicada"].includes(l)) return "ok";
+    return "neutro";
+  }
+  return null;
+}
+
+function celdaValor(vistaId, col, f) {
+  if (col === "Fotos" && f._fotos?.length) {
+    return h("div", { class: "miniaturas" }, f._fotos.map(id =>
+      h("button", { type: "button", class: "miniatura-btn", onclick: () => abrirFoto(`/api/foto/${id}`, `${f.Equipo || "Inspección"} · ${f.Fecha || ""}`) },
+        h("img", { src: `/api/foto/${id}`, alt: "Foto de la inspección", loading: "lazy" }))));
+  }
+  const val = f[col] ?? "";
+  if (col === "Equipo" && !f._es_unidad && String(val).trim() && typeof abrirCajonCarro === "function") {
+    return h("button", { type: "button", class: "enlace-equipo", title: "Abrir ficha lateral del carro",
+      onclick: () => abrirCajonCarro(String(val).trim()) }, String(val));
+  }
+  if (vistaId === "trenes.trenes" && col === "Identificación" && f._id && typeof abrirCajonTren === "function") {
+    return h("button", { type: "button", class: "enlace-equipo", title: "Abrir ficha del consist",
+      onclick: () => abrirCajonTren(f._id) }, String(val));
+  }
+  const ins = claseInsignia(col, val);
+  if (ins) {
+    const txt = col === "L/V" ? (val === "L" ? "Cargado" : val === "V" ? "Vacío" : val) : String(val);
+    return h("span", { class: "insignia " + ins }, txt);
+  }
+  return String(val);
+}
+
+function claseFila(vistaId, f) {
+  if (f["Mal orden"] === "Sí" || f["Resultado"] === "Con falla" || f["Estado"] === "con errores"
+    || (vistaId === "retenciones.activas" && f["Impide salida"] === "Sí")
+    || Number(f["Horas sin movimiento"]) >= 72) return "fila-atencion";
+  if (f["Estado"] === "programado" || (f["Pendientes"] && String(f["Pendientes"]).trim())
+    || (Number(f["Horas sin movimiento"]) >= 48 && Number(f["Horas sin movimiento"]) < 72)) return "fila-aviso";
+  return "";
+}
+
+function pildorasDeVista(vistaId, filas) {
+  if (!filas.length) return [];
+  const p = (id, etiqueta, fn, clase = "") => ({ id, etiqueta, fn, clase, n: filas.filter(fn).length });
+  const todas = p("todas", "Todas", () => true);
+  let lista = [];
+  if (vistaId === "patio.inventario") {
+    lista = [todas, p("cargados", "Cargados", r => r["L/V"] === "Cargado"), p("vacios", "Vacíos", r => r["L/V"] === "Vacío"),
+      p("ret", "Retenidos", r => !!r["Retenciones"], "alerta"), p("mo", "Mal orden", r => r["Mal orden"] === "Sí", "peligro")];
+  } else if (vistaId === "trenes.trenes") {
+    lista = [todas, p("ant", "Anticipados", r => r["Estado"] === "anticipado", "alerta"),
+      p("form", "En formación", r => r["Estado"] === "en formación", "alerta"),
+      p("desp", "Despachados", r => r["Estado"] === "despachado"), p("rec", "Recibidos", r => r["Estado"] === "recibido")];
+  } else if (vistaId === "guias.guias") {
+    lista = [todas, p("act", "Activas / Emitidas", r => ["activa", "emitida"].includes(r["Estado"])),
+      p("borr", "Borrador / EDI", r => ["borrador", "recibida edi"].includes(r["Estado"]), "alerta"),
+      p("pend", "Con pendientes", r => !!(r["Pendientes"] && String(r["Pendientes"]).trim()), "peligro")];
+  } else if (vistaId === "patio.movimientos") {
+    lista = [todas, p("prog", "Programados", r => r["Estado"] === "programado", "alerta"),
+      p("sim", "Simulados", r => r["Estado"] === "simulado"), p("conf", "Confirmados", r => r["Estado"] === "confirmado")];
+  } else if (vistaId === "retenciones.activas") {
+    lista = [todas, p("imp", "Impiden salida", r => r["Impide salida"] === "Sí", "peligro")];
+    const colas = [...new Set(filas.map(r => r["Cola"]))].slice(0, 4);
+    colas.forEach(c => lista.push(p("cola_" + c, c, r => r["Cola"] === c, "alerta")));
+  } else if (vistaId === "reportes.permanencia") {
+    lista = [todas, p("h72", "Estadía ≥ 72h", r => Number(r["Horas sin movimiento"]) >= 72, "peligro"),
+      p("h48", "Estadía ≥ 48h", r => Number(r["Horas sin movimiento"]) >= 48, "alerta")];
+  } else if (vistaId === "edi.mensajes") {
+    lista = [todas, p("err", "Con errores", r => r["Estado"] === "con errores", "peligro"),
+      p("acep", "Aceptados", r => r["Estado"] === "aceptado")];
+  } else if (vistaId === "intermodal.tierra" || vistaId === "intermodal.todas") {
+    lista = [todas, p("carg", "Cargados", r => r["L/V"] === "Cargado"),
+      p("vac", "Vacíos", r => r["L/V"] === "Vacío"),
+      p("doc", "Con pendientes", r => !!(r["Pendientes"] && String(r["Pendientes"]).trim()), "alerta")];
+  } else if (vistaId === "personal.habilitaciones") {
+    lista = [todas, p("ven", "Vencida", r => r["Estado"] === "Vencida", "peligro"),
+      p("por", "Por vencer", r => r["Estado"] === "Por vencer", "alerta"),
+      p("vig", "Vigente", r => r["Estado"] === "Vigente")];
+  }
+  return lista.filter(x => x.id === "todas" || x.n > 0);
+}
+
+function compararCeldas(a, b) {
+  const va = a ?? "", vb = b ?? "";
+  if (va === "" && vb === "") return 0;
+  if (va === "") return 1;
+  if (vb === "") return -1;
+  const na = Number(String(va).replace(/,/g, "")), nb = Number(String(vb).replace(/,/g, ""));
+  if (!Number.isNaN(na) && !Number.isNaN(nb) && String(va).trim() !== "" && String(vb).trim() !== "") return na - nb;
+  return String(va).localeCompare(String(vb), "es", { numeric: true, sensitivity: "base" });
+}
+
+function tabla(columnas, filas, botones, vistaId = "") {
   if (!filas.length) return h("div", { class: "tarjeta vacio-t" }, h("b", {}, "Aquí no hay nada que mostrar."),
     h("p", {}, "Quita los filtros, o usa un botón verde (si lo hay) para registrar algo nuevo."));
   return h("div", { class: "tabla" }, h("table", {},
     h("thead", {}, h("tr", {}, columnas.map(c => h("th", {}, COLUMNAS[c] || c)), botones ? h("th", { class: "no-imprimir" }, "Acciones") : null)),
-    h("tbody", {}, filas.map(f => h("tr", {}, columnas.map(c => h("td", {}, c === "Fotos" && f._fotos?.length
-        ? h("div", { class: "miniaturas" }, f._fotos.map(id => h("a", { href: `/api/foto/${id}`, target: "_blank", rel: "noopener" },
-            h("img", { src: `/api/foto/${id}`, alt: "Foto de la inspección", loading: "lazy" }))))
-        : String(f[c] ?? ""))),
+    h("tbody", {}, filas.map(f => h("tr", { class: claseFila(vistaId, f) },
+      columnas.map(c => h("td", {}, celdaValor(vistaId, c, f))),
       botones ? h("td", { class: "no-imprimir" }, h("div", { class: "botones" }, botones(f))) : null)))));
 }
+
+function tablaInteractiva(vistaId, columnas, filas, botones, buscarEl) {
+  if (!filas.length) return [tabla(columnas, filas, botones, vistaId)];
+  const pildoras = pildorasDeVista(vistaId, filas);
+  let pildoraActiva = "todas", sortCol = null, sortDir = 1;
+  const cajaPildoras = h("div", { class: "pildoras no-imprimir" });
+  const meta = h("div", { class: "tabla-meta" });
+  const tbody = h("tbody");
+  const theadRow = h("tr");
+
+  const pintarCabeza = () => {
+    theadRow.replaceChildren(
+      ...columnas.map(c => {
+        const flecha = sortCol === c ? (sortDir === 1 ? " ▲" : " ▼") : "";
+        return h("th", { class: "ordenable", title: "Ordenar por " + (COLUMNAS[c] || c), onclick: () => {
+          if (sortCol === c) { if (sortDir === 1) sortDir = -1; else sortCol = null; }
+          else { sortCol = c; sortDir = 1; }
+          pintarCabeza(); pintarFilas();
+        } }, COLUMNAS[c] || c, flecha ? h("span", { class: "flecha" }, flecha) : null);
+      }),
+      ...(botones ? [h("th", { class: "no-imprimir" }, "Acciones")] : []));
+  };
+
+  const pintarPildoras = () => {
+    if (pildoras.length <= 1) { cajaPildoras.replaceChildren(); return; }
+    cajaPildoras.replaceChildren(...pildoras.map(p => h("button", {
+      type: "button",
+      class: ["pildora", p.clase, pildoraActiva === p.id ? "activa" : ""].filter(Boolean).join(" "),
+      onclick: () => { pildoraActiva = p.id; pintarPildoras(); pintarFilas(); },
+    }, p.etiqueta, " ", h("span", { class: "cuenta tabular" }, String(p.n)))));
+  };
+
+  const pintarFilas = () => {
+    const q = (buscarEl?.value || "").trim().toLowerCase();
+    const pObj = pildoras.find(x => x.id === pildoraActiva);
+    let visibles = pObj ? filas.filter(pObj.fn) : [...filas];
+    if (q) {
+      visibles = visibles.filter(f => columnas.some(c => String(f[c] ?? "").toLowerCase().includes(q)));
+    }
+    if (sortCol) {
+      visibles = [...visibles].sort((a, b) => sortDir * compararCeldas(a[sortCol], b[sortCol]));
+    }
+    meta.replaceChildren(
+      h("span", { class: "tabular" }, visibles.length === filas.length
+        ? `${filas.length} registro${filas.length === 1 ? "" : "s"}`
+        : `Mostrando ${visibles.length} de ${filas.length} registros`),
+      ...(sortCol ? [h("span", { class: "pista" }, `Ordenado por ${COLUMNAS[sortCol] || sortCol} (${sortDir === 1 ? "asc" : "desc"})`)] : []));
+    if (!visibles.length) {
+      tbody.replaceChildren(h("tr", {}, h("td", { colspan: String(columnas.length + (botones ? 1 : 0)), class: "vacio-t" },
+        "Ningún registro coincide con el filtro actual.")));
+      return;
+    }
+    tbody.replaceChildren(...visibles.map(f => h("tr", { class: claseFila(vistaId, f) },
+      columnas.map(c => h("td", {}, celdaValor(vistaId, c, f))),
+      botones ? h("td", { class: "no-imprimir" }, h("div", { class: "botones" }, botones(f))) : null)));
+  };
+
+  if (buscarEl) buscarEl.oninput = pintarFilas;
+  pintarPildoras();
+  pintarCabeza();
+  pintarFilas();
+  return [cajaPildoras, meta, h("div", { class: "tabla" }, h("table", {}, h("thead", {}, theadRow), tbody))];
+}
+
 function botonesFila(f) {
   return vista.fila.filter(([, , cond]) => !cond || Object.entries(cond).every(([k, v]) => f[k] === v))
     .map(([a, texto]) => h("button", { onclick: () => a === "ver_edi" ? verEdi(f._id) : abrir(a, { id: f._id }, f._valores || {}) }, texto));
@@ -136,7 +306,7 @@ async function pintar() {
     franjaDeAyuda();
     return pintarInicio(turno).catch(e => avisar(e.message, true));
   }
-  const especiales = modulo.id === "patio" ? [{ id: "grafico", titulo: "Vista gráfica", filtros: [], fila: [], nota: "Vista de planeación. No sustituye señalización, enclavamientos ni autorizaciones de maniobra. Arrastra un carro a otra vía para moverlo." }]
+  const especiales = modulo.id === "patio" ? [{ id: "grafico", titulo: "Vista gráfica", filtros: [], fila: [], nota: "Vista de planeación. No sustituye señalización, enclavamientos ni autorizaciones de maniobra. Arrastra un carro a otra vía o tócalo para abrir su ficha." }]
     : modulo.id === "trenes" && modulo.acciones.some(a => a.id === "trenes.armar") ? [{ id: "armar", titulo: "Armar tren", filtros: [], fila: [], nota: "Arma el consist arrastrando los carros en el orden en que irán, del frente a la cola." }] : [];
   const pestanas = especiales.concat(modulo.vistas);
   vista = pestanas.find(p => vista && p.id === vista.id) || pestanas[0] || null;
@@ -144,9 +314,8 @@ async function pintar() {
     onclick: () => { vista = p; filtros = {}; pintar(); } }, p.titulo)));
   const nombre = vista && vista.id.split(".")[1];
   const propias = modulo.acciones.filter(a => {
-    if (["trenes.armar", "patio.mover_ahora"].includes(a.id)) return false;      // se usan arrastrando, no con formulario
+    if (["trenes.armar", "patio.mover_ahora"].includes(a.id)) return false;
     if (modulo.id !== "catalogos") return a.id !== "seguridad.mi_clave";
-    // en catálogos, cada pestaña muestra su alta, su importación y sus acciones extra («<pestaña>__<acción>»)
     return nombre && (["nuevo_" + nombre, "importar_" + nombre].includes(a.vista) || a.vista.startsWith(nombre + "__"));
   });
   $("#acciones").replaceChildren(...propias.map(a => h("button", { class: "principal", onclick: () => abrir(a.id) }, a.titulo)));
@@ -157,7 +326,8 @@ async function pintar() {
   try {
     if (vista.id === "grafico") return await pintarPatio(turno);
     if (vista.id === "armar") return await pintarArmador(turno);
-    const d = await api(`vista/${vista.id}?${consulta()}`);
+    const qs = consulta();
+    const d = await api(`vista/${vista.id}${qs ? "?" + qs : ""}`);
     if (turno !== pintado) return;
     const buscar = h("input", { type: "search", placeholder: "Buscar en la tabla ( / )", id: "buscar", "aria-label": "Buscar en la tabla" });
     $("#filtros").replaceChildren(...vista.filtros.map(c => {
@@ -165,40 +335,37 @@ async function pintar() {
       el.onchange = () => { filtros[c.nombre] = el.value; pintar(); };
       return h("label", {}, h("span", {}, c.titulo), el);
     }), h("label", {}, h("span", {}, "Buscar"), buscar),
-      h("a", { class: "boton", href: `/api/vista/${vista.id}?${consulta()}&formato=csv`, download: "" }, "Exportar a Excel (CSV)"),
+      h("a", { class: "boton", href: `/api/vista/${vista.id}?${qs ? qs + "&" : ""}formato=csv`, download: "" }, "Exportar a Excel (CSV)"),
       h("button", { onclick: () => print() }, "Imprimir"));
-    $("#resumen").replaceChildren(...(d.resumen || []).map(([n, v]) => h("div", { class: "tarjeta" }, h("b", {}, String(v)), n)));
+    $("#resumen").replaceChildren(...(d.resumen || []).map(([n, v]) => h("div", { class: "tarjeta" }, h("b", { class: "tabular" }, String(v)), n)));
     const columnas = d.filas.length ? Object.keys(d.filas[0]).filter(k => !k.startsWith("_")) : [];
-    $("#contenido").replaceChildren(...(d.mapa ? [dibujarRed(d.mapa)] : []), tabla(columnas, d.filas, vista.fila.length ? botonesFila : null));
-    buscar.oninput = () => {
-      const q = buscar.value.trim().toLowerCase();
-      document.querySelectorAll("#contenido tbody tr").forEach(tr => tr.hidden = q && !tr.textContent.toLowerCase().includes(q));
-    };
+    const tablaNodos = tablaInteractiva(vista.id, columnas, d.filas, vista.fila.length ? botonesFila : null, buscar);
+    $("#contenido").replaceChildren(...(d.mapa ? [dibujarRed(d.mapa)] : []), ...tablaNodos);
   } catch (e) { avisar(e.message, true); }
 }
 
 /* ---------- mapa de la red ---------- */
-const TARJETA_RED = { PRG: [-250, -100], CUN: [-200, -112], POX: [-290, -4], CTM: [18, -50], PAL: [22, -26] };   // dónde va la tarjeta de cada terminal (si no, a la derecha)
+const TARJETA_RED = { PRG: [-264, -84], CUN: [-260, -104], POX: [-290, 4], CTM: [18, -52], PAL: [22, -48] };
 function dibujarRed(m) {
   const linea = t => h("g", { class: "tramo" + (t.carga ? " carga" : "") },
     h("line", { x1: t.puntos[0][0], y1: t.puntos[0][1], x2: t.puntos[1][0], y2: t.puntos[1][1] }),
     h("title", {}, t.nombre + (t.carga ? " · con servicio de carga" : " · sin servicio de carga")));
   const ciudad = c => h("g", { class: "ciudad" }, h("circle", { cx: c.x, cy: c.y, r: 3 }), h("text", { x: c.x + 6, y: c.y + 4 }, c.nombre));
   const terminal = t => {
-    const [dx, dy] = TARJETA_RED[t.codigo] || [18, -50], x = t.x + dx, y = t.y + dy, W = 232;
-    const estado = [t.retenidos ? `${t.retenidos} retenido${t.retenidos > 1 ? "s" : ""}` : "", t.mal_orden ? `${t.mal_orden} mal orden` : "",
-      t.peligrosos ? `${t.peligrosos} peligroso${t.peligrosos > 1 ? "s" : ""}` : ""].filter(Boolean).join(" · ");
+    const [dx, dy] = TARJETA_RED[t.codigo] || [18, -50], x = t.x + dx, y = t.y + dy, W = 248;
+    const estado = [t.retenidos ? `${t.retenidos} ret.` : "", t.mal_orden ? `${t.mal_orden} MO` : "",
+      t.peligrosos ? `${t.peligrosos} pelig.` : ""].filter(Boolean).join(" · ");
     const abrirPatio = () => { estacion = t.id; carroSel = null; irA({ modulo: "patio", vista: "grafico" }); };
     return h("g", { class: "terminal" + (t.retenidos || t.mal_orden ? " atencion" : ""), tabindex: "0", role: "button",
       "aria-label": `${t.nombre}: ${t.carros} carros. Abrir su patio`, onclick: abrirPatio, onkeydown: e => { if (e.key === "Enter") abrirPatio(); } },
       h("circle", { class: "punto", cx: t.x, cy: t.y, r: 11 }),
-      h("rect", { class: "ficha", x, y, width: W, height: 100, rx: 10 }),
+      h("rect", { class: "ficha", x, y, width: W, height: 104, rx: 10 }),
       h("text", { class: "nombre", x: x + 12, y: y + 25 }, `${t.codigo} · ${t.lugar}`),
       h("text", { x: x + 12, y: y + 47 }, `${t.carros} carros · ${t.cargados} cargados`),
-      h("text", { class: "estado", x: x + 12, y: y + 67 }, estado ? "⚠ " + estado : "Sin problemas"),
-      h("rect", { class: "pista", x: x + 12, y: y + 80, width: W - 100, height: 10, rx: 5 }),
-      t.ocupacion ? h("rect", { class: "lleno", x: x + 12, y: y + 80, width: Math.max(5, (W - 100) * Math.min(t.ocupacion, 100) / 100), height: 10, rx: 5 }) : null,
-      h("text", { class: "chico", x: x + W - 80, y: y + 90 }, `${t.ocupacion} % vías`),
+      h("text", { class: "estado", x: x + 12, y: y + 68 }, estado ? "⚠ " + estado : "Sin problemas"),
+      h("rect", { class: "pista", x: x + 12, y: y + 82, width: W - 104, height: 10, rx: 5 }),
+      t.ocupacion ? h("rect", { class: "lleno", x: x + 12, y: y + 82, width: Math.max(6, (W - 104) * Math.min(t.ocupacion, 100) / 100), height: 10, rx: 5 }) : null,
+      h("text", { class: "chico tabular", x: x + W - 82, y: y + 92 }, `${t.ocupacion} % vías`),
       h("title", {}, `${t.nombre}\n${t.carros} carros (${t.cargados} cargados, ${t.vacios} vacíos)\nCon retención: ${t.retenidos} · Mal orden: ${t.mal_orden}` +
         ` · Peligrosos: ${t.peligrosos}\nOcupación de vías: ${t.ocupacion} %` + (t.permanencia !== null ? `\nPermanencia promedio: ${t.permanencia} días` : "") +
         `\nEn demora: ${t.demora}\nToca para abrir su patio`));
@@ -214,7 +381,9 @@ function dibujarRed(m) {
     m.sin_ubicacion.length ? h("p", { class: "nota" }, "Sin lugar en el esquema (ver la tabla): " + m.sin_ubicacion.join(", ")) : null);
 }
 
-/* ---------- patio gráfico ---------- */
+/* ---------- patio gráfico interactivo (Visual Yard) ---------- */
+const DEST_COLORES = ["#1a7a67", "#1d5f99", "#6c4ab6", "#b97809", "#0e7490"];
+
 async function pintarPatio(turno) {
   const d = await api("patio" + (estacion ? "?estacion=" + estacion : ""));
   if (turno !== pintado) return;
@@ -224,61 +393,176 @@ async function pintarPatio(turno) {
   sel.value = String(estacion);
   const buscar = h("input", { type: "search", id: "buscar", placeholder: "Buscar carro ( / )", "aria-label": "Buscar carro" });
   $("#filtros").replaceChildren(h("label", {}, h("span", {}, "Estación"), sel), h("label", {}, h("span", {}, "Buscar"), buscar));
+
   const carros = d.vias.flatMap(v => v.carros);
-  $("#resumen").replaceChildren(...[["Carros", carros.length], ["Cargados", carros.filter(c => c.cargado).length],
-    ["Vacíos", carros.filter(c => !c.cargado).length], ["Mal orden", carros.filter(c => c.mal_orden).length],
-    ["Con retención", carros.filter(c => c.retenido.length).length]].map(([n, v]) => h("div", { class: "tarjeta" }, h("b", {}, String(v)), n)));
-  const E = 4;   // píxeles por metro
-  const detalle = h("aside", { class: "tarjeta" }, "👆 Toca un carro del dibujo para ver sus datos y lo que puedes hacer con él.");
-  const elegir = (c, v) => {
-    carroSel = c.id;
-    document.querySelectorAll(".carro").forEach(g => g.classList.toggle("sel", g.dataset.id === String(c.id)));
-    const acc = (texto, clave, fijos, previos) => modulo.acciones.some(a => a.id === clave) || vistaInventario().fila.some(f => f[0] === clave)
-      ? h("button", { onclick: () => abrir(clave, fijos, previos) }, texto) : null;
-    detalle.replaceChildren(h("h2", {}, `${c.inicial} ${c.numero}`),
-      ...[`Tipo: ${c.tipo} ${c.tipo_aar || ""}`, `Longitud: ${c.longitud_m} m`, c.cargado ? "Cargado" : "Vacío", `Vía ${v.codigo}, posición ${c.posicion}`,
-        c.mal_orden ? "En mal orden" : "", c.inspeccion_pendiente ? "Inspección pendiente" : "", c.restriccion ? "Restricción: " + c.restriccion : "",
-        c.retenido.length ? "Retenido: " + c.retenido.join(", ") : "", c.block_to ? "Entregar a: " + c.block_to : "", c.switch_to ? "Dejar en: " + c.switch_to : ""]
-        .filter(Boolean).map(t => h("div", {}, t)),
-      h("div", { class: "botones columna" },
-        acc("Simular movimiento", "patio.simular", {}, { carro_id: c.id }), acc("Programar movimiento", "patio.programar", {}, { carro_id: c.id }),
-        c.mal_orden ? acc("Liberar mal orden", "patio.mo_liberar", { id: c.id }) : acc("Marcar mal orden", "patio.mal_orden", { id: c.id }),
-        acc(c.cargado ? "Registrar descarga" : "Registrar carga", c.cargado ? "patio.descargar" : "patio.cargar", { id: c.id }),
-        acc("Liberación del cliente", "patio.liberacion", { id: c.id }),
-        acc("Inspeccionar (lista y fotos)", "patio.inspeccionar", {}, { carro_id: c.id }),
-        h("button", { onclick: () => irA({ modulo: "patio", vista: "patio.historial", filtros: { equipo: `${c.inicial} ${c.numero}` } }) }, "Ver su historial")));
+  const destinos = [...new Set(carros.map(c => c.destino).filter(Boolean))].sort();
+  const destMapa = new Map(destinos.map((dest, i) => [dest, i % 5]));
+
+  $("#resumen").replaceChildren(...[
+    ["Carros", carros.length, false],
+    ["Cargados", carros.filter(c => c.cargado).length, false],
+    ["Vacíos", carros.filter(c => !c.cargado).length, false],
+    ["Mal orden", carros.filter(c => c.mal_orden).length, true],
+    ["Con retención", carros.filter(c => c.retenido.length).length, true],
+    ["Estadía ≥3d", carros.filter(c => (c.estadia_dias ?? 0) >= 3).length, true],
+  ].map(([n, v, alerta]) => h("div", { class: "tarjeta" + (alerta && v ? " dato atencion" : "") }, h("b", { class: "tabular" }, String(v)), n)));
+
+  const filtrosRapidos = [
+    { id: "todos", label: "Todos", fn: () => true, clase: "" },
+    { id: "cargados", label: "Cargados", fn: c => !!c.cargado, clase: "" },
+    { id: "vacios", label: "Vacíos", fn: c => !c.cargado, clase: "" },
+    { id: "retenidos", label: "Retenidos", fn: c => c.retenido.length > 0, clase: "alerta" },
+    { id: "mal_orden", label: "Mal orden", fn: c => !!c.mal_orden, clase: "peligro" },
+    { id: "peligrosos", label: "Peligrosos", fn: c => !!c.peligro, clase: "peligro" },
+    { id: "estadia", label: "Estadía ≥3d", fn: c => (c.estadia_dias ?? 0) >= 3, clase: "alerta" },
+  ];
+
+  const claseColor = c => {
+    if (colorPatio === "destino") return c.destino ? "dest-" + destMapa.get(c.destino) : "dest-ninguno";
+    if (colorPatio === "peligro") return c.peligro ? "peligroso-v" : c.cargado ? "cargado" : "vacio";
+    if (colorPatio === "estadia") {
+      const dias = c.estadia_dias ?? 0;
+      return dias >= 4 ? "estadia-alta" : dias >= 2 ? "estadia-media" : "estadia-baja";
+    }
+    return estadoCarro(c);
   };
-  const vias = d.vias.map(v => {
-    let x = 0;
-    const figuras = v.carros.map(c => {
-      const w = c.longitud_m * E, nombre = `${c.inicial} ${c.numero}`;
-      const g = h("g", { class: ["carro", c.mal_orden ? "malo" : c.retenido.length ? "retenido" : c.cargado ? "cargado" : "vacio", carroSel === c.id ? "sel" : ""].join(" "),
-        tabindex: "0", role: "button", "aria-label": nombre, "data-id": c.id, "data-marca": (c.inicial + c.numero).toLowerCase(),
-        onclick: () => { elegir(c, v); if (innerWidth <= 800) detalle.scrollIntoView({ behavior: "smooth", block: "nearest" }); }, onkeydown: ev => { if (ev.key === "Enter") elegir(c, v); } },
-        h("rect", { x: x + 2, y: 4, width: w - 4, height: 30, rx: 4 }),
-        h("text", { x: x + w / 2, y: 23, "text-anchor": "middle" }, c.numero + (c.inspeccion_pendiente || c.restriccion ? " !" : "")),
-        h("title", {}, nombre));
-      if (puedeHacer("patio.simular") || puedeHacer("patio.programar"))
-        arrastrable(g, { etiqueta: () => [iconoCarro(estadoCarro(c)), " " + nombre], destino: ".via[data-via]",
-          soltar: t => { const dv = d.vias.find(x => String(x.id) === t.dataset.via); if (dv && dv.id !== v.id) preguntarMovimiento(c, v, dv); } });
-      x += w; return g;
-    });
-    return h("div", { class: "tarjeta via", "data-via": v.id },
-      h("div", { class: "cab" }, h("strong", {}, `${v.codigo} · ${v.nombre}`), h("span", { class: "nota" }, `${v.ocupado_m} de ${v.longitud_m} m · libres ${v.disponible_m} m`)),
-      h("div", { class: "riel" }, h("svg", { width: v.longitud_m * E, height: 42 },
-        h("line", { x1: 0, y1: 37, x2: v.longitud_m * E, y2: 37, stroke: "currentColor", "stroke-width": 2 }), figuras)));
-  });
-  const leyenda = h("p", { class: "nota leyenda" }, "Leyenda:", [["#1d5f99", "Cargado"], ["#6b7785", "Vacío"], ["#b97809", "Retenido"], ["#b3362b", "Mal orden"]]
-    .flatMap(([c, n]) => { const s = h("span", {}); s.style.background = c; return [s, n]; }), "   ! inspección o restricción");
-  $("#contenido").replaceChildren(h("div", { class: "dos" }, h("div", {}, vias, leyenda), detalle));
-  buscar.oninput = () => {
+
+  const aplicarBusquedaPatio = () => {
     const q = buscar.value.toLowerCase().replace(/\s+/g, "");
-    document.querySelectorAll(".carro").forEach(g => g.classList.toggle("apagado", !!q && !g.dataset.marca.includes(q)));
+    document.querySelectorAll(".carro").forEach(g => {
+      const pasaPildora = g.dataset.pasa === "1";
+      const pasaTexto = !q || g.dataset.marca.includes(q);
+      g.classList.toggle("apagado", !(pasaPildora && pasaTexto));
+    });
   };
-  const previo = carros.find(c => c.id === carroSel);
-  if (previo) elegir(previo, d.vias.find(v => v.carros.includes(previo)));
+
+  const dibujarPatio = () => {
+    const barraControles = h("div", { class: "tarjeta patio-barra no-imprimir" },
+      h("div", { class: "patio-grupo" },
+        h("span", {}, "Colorear por:"),
+        [["estado", "Estado"], ["destino", "Destino"], ["peligro", "Peligrosos"], ["estadia", "Estadía"]].map(([id, t]) =>
+          h("button", { type: "button", class: "pildora" + (colorPatio === id ? " activa" : ""),
+            onclick: () => { colorPatio = id; dibujarPatio(); } }, t))),
+      h("div", { class: "patio-grupo" },
+        h("span", {}, "Escala:"),
+        [[3, "Compacta"], [4.5, "Normal"], [6.5, "Amplia"]].map(([e, t]) =>
+          h("button", { type: "button", class: "pildora" + (escalaPatio === e ? " activa" : ""),
+            onclick: () => { escalaPatio = e; dibujarPatio(); } }, t))));
+
+    const barraPildoras = h("div", { class: "pildoras no-imprimir" },
+      filtrosRapidos.map(fp => {
+        const n = carros.filter(fp.fn).length;
+        return h("button", {
+          type: "button",
+          class: ["pildora", fp.clase, filtroPatio === fp.id ? "activa" : ""].filter(Boolean).join(" "),
+          onclick: () => { filtroPatio = fp.id; dibujarPatio(); },
+        }, fp.label, " ", h("span", { class: "cuenta tabular" }, String(n)));
+      }));
+
+    const fpActivo = filtrosRapidos.find(f => f.id === filtroPatio) || filtrosRapidos[0];
+    const E = escalaPatio;
+
+    const vias = d.vias.map(v => {
+      const pct = v.longitud_m ? Math.min(100, Math.round(100 * v.ocupado_m / v.longitud_m)) : 0;
+      const largoPx = Math.max(240, Math.round(v.longitud_m * E));
+      const durmientes = [];
+      for (let dx = 8; dx < largoPx; dx += 22) {
+        durmientes.push(h("line", { class: "via-durmiente", x1: dx, y1: 35, x2: dx, y2: 43 }));
+      }
+      let x = 0;
+      const figuras = v.carros.map(c => {
+        const w = Math.max(26, c.longitud_m * E), nombre = `${c.inicial} ${c.numero}`;
+        const pasaFiltro = fpActivo.fn(c);
+        const marcas = [c.peligro ? "☣" : "", c.mov_pendiente ? "⏳" : "", (c.inspeccion_pendiente || c.restriccion) ? "!" : ""].filter(Boolean).join("");
+        const g = h("g", {
+          class: ["carro", claseColor(c), carroSel === c.id ? "sel" : "", !pasaFiltro ? "apagado" : ""].filter(Boolean).join(" "),
+          tabindex: "0", role: "button", "aria-label": `${nombre} en vía ${v.codigo}`,
+          "data-id": c.id, "data-marca": (c.inicial + c.numero).toLowerCase(), "data-pasa": pasaFiltro ? "1" : "0",
+          onclick: () => abrirCajonCarro(c.id),
+          onkeydown: ev => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); abrirCajonCarro(c.id); } },
+        },
+        h("rect", { class: "cuerpo", x: x + 2, y: 4, width: w - 4, height: 30, rx: 5 }),
+        (c.estadia_dias ?? 0) >= 4 ? h("rect", { class: "borde-estadia", x: x + 2, y: 4, width: w - 4, height: 30, rx: 5 }) : null,
+        w >= 54 ? h("text", { class: "marca-mini", x: x + w / 2, y: 14, "text-anchor": "middle" }, c.inicial) : null,
+        h("text", { class: "num", x: x + w / 2, y: w >= 54 ? 27 : 23, "text-anchor": "middle" }, c.numero + (marcas ? " " + marcas : "")),
+        h("title", {}, [nombre, `${c.tipo} (${c.longitud_m} m · ${c.peso_bruto_t} t)`,
+          c.cargado ? `Cargado${c.mercancia ? ": " + c.mercancia : ""}` : "Vacío",
+          c.destino ? "Destino: " + c.destino : "",
+          c.estadia_dias !== null ? `Estadía: ${c.estadia_dias} días` : "",
+          c.retenido.length ? "Retenido: " + c.retenido.join(", ") : "",
+          c.mal_orden ? "En mal orden" : "",
+          c.mov_pendiente ? `Movimiento ${c.mov_pendiente}` : "",
+          "Toca para abrir ficha lateral · Arrastra para mover de vía"].filter(Boolean).join("\n")));
+
+        if (puedeHacer("patio.simular") || puedeHacer("patio.programar")) {
+          arrastrable(g, {
+            etiqueta: () => [iconoCarro(estadoCarro(c)), " " + nombre],
+            destino: ".via[data-via]",
+            alMover: (sobre, fantasma) => {
+              document.querySelectorAll(".via.destino-ok, .via.destino-lleno").forEach(el => el.classList.remove("destino-ok", "destino-lleno"));
+              if (!fantasma) return;
+              const prevInfo = fantasma.querySelector("small");
+              if (prevInfo) prevInfo.remove();
+              if (!sobre) return;
+              const dv = d.vias.find(item => String(item.id) === sobre.dataset.via);
+              if (!dv || dv.id === v.id) return;
+              const cabe = c.longitud_m <= dv.disponible_m;
+              sobre.classList.add(cabe ? "destino-ok" : "destino-lleno");
+              fantasma.append(h("small", { class: cabe ? "cupo-ok" : "cupo-mal" },
+                cabe ? `→ ${dv.codigo} (✓ quedan ${(dv.disponible_m - c.longitud_m).toFixed(0)} m)` : `→ ${dv.codigo} (✕ no cabe)`));
+            },
+            soltar: t => {
+              const dv = d.vias.find(item => String(item.id) === t.dataset.via);
+              if (dv && dv.id !== v.id) preguntarMovimiento(c, v, dv);
+            },
+          });
+        }
+        x += w;
+        return g;
+      });
+
+      return h("div", { class: "tarjeta via", "data-via": v.id },
+        h("div", { class: "cab" },
+          h("div", { class: "via-titulo" },
+            h("strong", {}, `${v.codigo} · ${v.nombre}`),
+            h("span", { class: "insignia neutro" }, v.tipo)),
+          h("div", { class: "via-metricas" },
+            h("span", {}, `${v.carros.length} carros · ${v.peso_bruto_t} t`),
+            h("span", {}, `${v.ocupado_m} / ${v.longitud_m} m (${pct}%)`),
+            h("div", { class: "via-barra" + (pct >= 95 ? " lleno" : pct >= 80 ? " alto" : "") }, (() => {
+              const barra = h("div"); barra.style.width = pct + "%"; return barra;
+            })()))),
+        h("div", { class: "riel" }, h("svg", { width: largoPx, height: 46 },
+          ...durmientes,
+          h("line", { class: "via-rieles", x1: 0, y1: 36, x2: largoPx, y2: 36 }),
+          h("line", { class: "via-rieles", x1: 0, y1: 41, x2: largoPx, y2: 41 }),
+          ...figuras)));
+    });
+
+    const leyendaItems = colorPatio === "destino"
+      ? [...destinos.map(dest => [DEST_COLORES[destMapa.get(dest)], dest]), ["#6b7785", "Sin destino"]]
+      : colorPatio === "peligro"
+        ? [["#c43b24", "Material peligroso (☣)"], ["#1d5f99", "Cargado normal"], ["#5f6f7e", "Vacío"]]
+        : colorPatio === "estadia"
+          ? [["#1a7a67", "< 2 días"], ["#c27803", "2 – 4 días"], ["#b83227", "≥ 4 días (estadía prolongada)"]]
+          : [["#1d5f99", "Cargado"], ["#5f6f7e", "Vacío"], ["#b97809", "Retenido"], ["#b83227", "Mal orden"]];
+
+    const leyenda = h("div", { class: "tarjeta leyenda" },
+      h("b", { class: "pista" }, "Leyenda:"),
+      ...leyendaItems.map(([color, nombre]) => {
+        const s = h("span", { class: "leyenda-muestra" });
+        s.style.background = color;
+        return h("span", { class: "leyenda-item" }, s, nombre);
+      }),
+      h("span", { class: "leyenda-item" }, "Borde punteado = estadía ≥4d · ☣ peligroso · ⏳ mov. pendiente · ! inspección/restricción"));
+
+    $("#contenido").replaceChildren(barraControles, barraPildoras, ...vias, leyenda);
+    aplicarBusquedaPatio();
+  };
+
+  buscar.oninput = aplicarBusquedaPatio;
+  dibujarPatio();
 }
-const vistaInventario = () => menu.modulos.find(m => m.id === "patio").vistas.find(v => v.id === "patio.inventario");
 
 /* ---------- detalle de un mensaje EDI ---------- */
 async function verEdi(id) {
@@ -287,6 +571,8 @@ async function verEdi(id) {
   if (!menu.modulos.some(m => m.id === "edi")) return pintar();
   const r = await api("edi/" + id);
   if (turno !== pintado) return;
+  if (ediBlobUrl) { URL.revokeObjectURL(ediBlobUrl); ediBlobUrl = null; }
+  ediBlobUrl = URL.createObjectURL(new Blob([r.original], { type: "text/plain" }));
   $("#titulo").textContent = `Mensaje EDI ${r.id}: ${r.estado.replaceAll("_", " ")}`;
   $("#pestanas").replaceChildren(h("button", { onclick: () => { vista = null; pintar(); } }, "← Volver a la lista"));
   ["#guia", "#acciones", "#filtros", "#resumen"].forEach(s => $(s).replaceChildren());
@@ -302,7 +588,7 @@ async function verEdi(id) {
     r.conciliacion.length ? tabla(["Equipo", "En inventario", "Vía"], r.conciliacion.map(c => ({ Equipo: `${c.inicial} ${c.numero}`, "En inventario": c.en_inventario ? "Sí" : "No", "Vía": c.via || "—" }))) : null,
     r.acuse_997 ? h("details", {}, h("summary", {}, "Acuse 997 en borrador (no enviado)"), h("pre", {}, r.acuse_997)) : null,
     h("details", { open: true }, h("summary", {}, "Mensaje X12"), h("pre", { id: "crudo" }, r.original),
-      h("a", { class: "boton", download: `edi_${r.id}.edi`, href: URL.createObjectURL(new Blob([r.original], { type: "text/plain" })) }, "Descargar"))));
+      h("a", { class: "boton", download: `edi_${r.id}.edi`, href: ediBlobUrl }, "Descargar"))));
 }
 
 /* ---------- arranque ---------- */
@@ -326,6 +612,8 @@ $("#salir").onclick = async () => { await api("salir", {}); location.reload(); }
 $("#clave").onclick = () => abrir("seguridad.mi_clave");
 conectarAyuda();
 document.addEventListener("keydown", e => {
-  if (e.key === "/" && !/INPUT|TEXTAREA|SELECT/.test(e.target.tagName) && $("#buscar")) { e.preventDefault(); $("#buscar").focus(); }
+  if (e.key === "/" && !/INPUT|TEXTAREA|SELECT/.test(e.target.tagName) && !document.querySelector("dialog[open]") && $("#buscar")) {
+    e.preventDefault(); $("#buscar").focus();
+  }
 });
 fetch("/api/menu").then(r => { if (r.ok) arrancar(); });

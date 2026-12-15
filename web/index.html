@@ -1,17 +1,26 @@
 <!DOCTYPE html>
-<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Tren Maya · Gestión de carga (prototipo)</title>
-<link rel="manifest" href="manifest.json"><link rel="icon" href="icono-192.png"><meta name="theme-color" content="#062e37"><link rel="stylesheet" href="estilos.css"><link rel="stylesheet" href="marca.css"></head>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Tren Maya · Gestión de carga (prototipo)</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="icono-192.png">
+  <meta name="theme-color" content="#062e37">
+  <link rel="stylesheet" href="estilos.css">
+  <link rel="stylesheet" href="marca.css">
+</head>
 <body>
-<form id="acceso" class="tarjeta">
+<form id="acceso" class="tarjeta acceso-caja">
+  <div class="acceso-franja" aria-hidden="true"><span>CENTRO DE CONTROL FERROVIARIO · PROTOTIPO</span></div>
   <img class="logo" src="logo.png" alt="">
   <h1>Tren Maya · Gestión de carga</h1>
-  <p>Dónde está cada carro en las terminales de Poxilá, Progreso, Cancún, Palenque y Chetumal, y lo que pasa en cada patio.</p>
+  <p class="acceso-desc">Control de patios, trenes, guías e intercambios en las terminales de Poxilá, Progreso, Cancún, Palenque y Chetumal.</p>
   <p class="prototipo">Prototipo para presentación con datos ficticios. No es un sistema oficial de Tren Maya.</p>
-  <label>Usuario <input name="usuario" autocomplete="username" autocapitalize="none" required></label>
+  <label>Usuario <input name="usuario" autocomplete="username" autocapitalize="none" placeholder="Ej. patio, mesa, admin" required></label>
   <label>Contraseña <input name="clave" type="password" autocomplete="current-password" required></label>
   <label class="opcion"><input type="checkbox" id="ver-clave"> Mostrar contraseña</label>
-  <button class="principal">Entrar</button>
+  <button class="principal acceso-entrar">Entrar al centro de control</button>
   <p id="error-acceso" class="mal" role="alert"></p>
   <details><summary>¿No puedes entrar?</summary><ul>
     <li>Revisa las mayúsculas de la contraseña.</li>
@@ -19,12 +28,38 @@
     <li>Después de 5 intentos fallidos hay que esperar 5 minutos.</li>
     <li>Si la olvidaste, pide al administrador que te ponga otra.</li></ul></details>
 </form>
+
 <div id="app" hidden>
-  <aside id="menu"><div class="marca"><img class="logo" src="logo.png" alt="">Tren Maya<small id="ferro"></small></div><nav id="modulos"></nav></aside>
+  <div id="menu-velo" class="menu-velo no-imprimir" hidden></div>
+  <aside id="menu" aria-label="Menú principal">
+    <div class="marca-cab">
+      <div class="marca"><img class="logo" src="logo.png" alt="">Tren Maya<small id="ferro"></small></div>
+      <button type="button" id="menu-cerrar" class="solo-movil" aria-label="Cerrar menú">✕</button>
+    </div>
+    <nav id="modulos" aria-label="Módulos"></nav>
+  </aside>
+
   <div id="principal">
-    <header><h1 id="titulo"></h1><span class="hueco"></span><span id="quien"></span>
-      <button id="consejos-btn">💡 Consejos</button><button id="letra" title="Cambiar el tamaño de la letra">A+ Letra</button>
-      <button id="tema">Modo oscuro</button><button id="clave">Mi contraseña</button><button id="salir">Salir</button></header>
+    <header class="barra-superior">
+      <button type="button" id="menu-abrir" class="solo-movil" aria-label="Abrir menú" aria-expanded="false">☰</button>
+      <div class="cab-titulo">
+        <h1 id="titulo"></h1>
+        <span id="quien" class="usuario-ficha"></span>
+      </div>
+      <button type="button" id="paleta-btn" class="paleta-disparador" title="Búsqueda universal (Ctrl+K)">
+        <span class="paleta-lupa" aria-hidden="true">⌕</span>
+        <span class="paleta-texto">Buscar carro, estación u opción…</span>
+        <kbd>Ctrl+K</kbd>
+      </button>
+      <span class="hueco"></span>
+      <div class="barra-herramientas">
+        <button type="button" id="consejos-btn" title="Ver consejos de esta pantalla">💡 <span>Consejos</span></button>
+        <button type="button" id="letra" title="Cambiar el tamaño de la letra" aria-pressed="false">A+</button>
+        <button type="button" id="tema" title="Cambiar entre modo día y modo noche" aria-pressed="false">🌙 <span>Noche</span></button>
+        <button type="button" id="clave" title="Cambiar mi contraseña">🔑 <span>Clave</span></button>
+        <button type="button" id="salir">Salir</button>
+      </div>
+    </header>
     <div id="pestanas" role="tablist"></div>
     <main>
       <div id="guia"></div>
@@ -35,6 +70,7 @@
       <div id="contenido"></div>
     </main>
   </div>
+
   <button id="ayuda-btn" class="principal no-imprimir"></button>
   <section id="chat" class="no-imprimir" aria-label="Asistente de ayuda" hidden>
     <header><div><b>Asistente de ayuda</b><small>Responde con las guías del programa. No cambia ningún dato.</small></div>
@@ -44,11 +80,19 @@
       <button class="principal">Enviar</button></form>
   </section>
 </div>
+
+<div id="cajon-velo" class="cajon-velo no-imprimir" hidden></div>
+<aside id="cajon" class="cajon no-imprimir" aria-label="Ficha de detalle" hidden></aside>
+<dialog id="paleta" class="paleta no-imprimir" aria-label="Búsqueda rápida"></dialog>
+<dialog id="visor-foto" class="visor-foto no-imprimir" aria-label="Fotografía de inspección"></dialog>
 <dialog id="dialogo"><form id="formulario" method="dialog" novalidate></form></dialog>
 <dialog id="consejos"></dialog>
 <div id="aviso" role="status"></div>
+
 <script src="ayuda.js"></script>
+<script src="drawer.js"></script>
 <script src="app.js"></script>
 <script src="opciones.js"></script>
 <script src="arrastre.js"></script>
-</body></html>
+</body>
+</html>

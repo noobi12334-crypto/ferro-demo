@@ -1,5 +1,5 @@
 "use strict";
-/* Ayuda para cualquier persona: menú con dibujos, pantalla de inicio, consejos, recorrido y asistente.
+/* Ayuda para cualquier persona: menú con dibujos, pantalla de inicio, consejos, recorrido, modo día/noche y asistente.
    Se carga antes que app.js y usa sus funciones ($, h, api, pintar, abrir, avisar) al ejecutarse. */
 let ayuda = null, sinConsejosUnaVez = false, chatIniciado = false;
 
@@ -10,6 +10,7 @@ const guardado = {
 
 /* ---------- dibujos del menú (líneas sobre una cuadrícula de 24) ---------- */
 const DIBUJOS = {
+  basculas: "M12 3v4M5 7h14M7 7l-3 7h6zM17 7l-3 7h6zM9 21h6M12 7v14",
   inicio: "M3 11 12 3l9 8M5 10v10h5v-6h4v6h5V10",
   patio: "M8 3 6 21M16 3l2 18M7 7h10M6.6 12h10.8M6.2 17h11.6",
   trenes: "M7 3h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM5 10h14M8.5 13.5h.1M15.5 13.5h.1M8 17l-2 4M16 17l2 4",
@@ -36,18 +37,29 @@ const dibujo = nombre => h("svg", { viewBox: "0 0 24 24", class: "dibujo", "aria
   h("path", { d: DIBUJOS[nombre] || DIBUJOS.inicio }));
 
 const SUBTITULOS = {
-  inicio: "Lo más usado", red: "Terminales de un vistazo", patio: "Dónde está cada carro", trenes: "Llegadas y salidas", personal: "Tripulaciones y descansos", guias: "Documentos de la carga",
+  inicio: "Tablero del turno", red: "Terminales de un vistazo", patio: "Esquema visual y carros", trenes: "Llegadas, armado y salidas", basculas: "Pesajes y tickets", personal: "Tripulaciones y descansos", guias: "Documentos de la carga",
   pedidos: "Lo que pide el cliente", retenciones: "Carros detenidos", intermodal: "Contenedores y remolques", reportes: "Informes",
   edi: "Mensajes con otros trenes", automatizacion: "Reglas automáticas", cobros: "Cobros a clientes", tarifas: "Precios",
   catalogos: "Listas base", utilerias: "Arreglar errores", seguridad: "Usuarios y registro",
 };
-const GRUPOS = [["", ["inicio"]], ["Día a día", ["red", "patio", "trenes", "personal", "guias", "pedidos", "retenciones", "intermodal", "reportes"]],
+const GRUPOS = [["", ["inicio"]], ["Día a día", ["red", "patio", "trenes", "basculas", "personal", "guias", "pedidos", "retenciones", "intermodal", "reportes"]],
   ["Oficina y administración", ["edi", "automatizacion", "cobros", "tarifas", "catalogos", "utilerias", "seguridad"]]];
+
+function cerrarMenuMovil() {
+  document.body.classList.remove("menu-abierto");
+  if ($("#menu-velo")) $("#menu-velo").hidden = true;
+  $("#menu-abrir")?.setAttribute("aria-expanded", "false");
+}
+function abrirMenuMovil() {
+  document.body.classList.add("menu-abierto");
+  if ($("#menu-velo")) $("#menu-velo").hidden = false;
+  $("#menu-abrir")?.setAttribute("aria-expanded", "true");
+}
 
 function pintarMenu() {
   $("#modulos").replaceChildren(...GRUPOS.flatMap(([titulo, ids]) => {
     const botones = ids.map(id => menu.modulos.find(m => m.id === id)).filter(Boolean).map(m =>
-      h("button", { "data-id": m.id, onclick: () => { modulo = m; vista = null; filtros = {}; carroSel = null; pintar(); } },
+      h("button", { "data-id": m.id, onclick: () => { cerrarMenuMovil(); modulo = m; vista = null; filtros = {}; carroSel = null; pintar(); } },
         dibujo(m.id), h("span", {}, m.titulo, h("small", {}, SUBTITULOS[m.id]))));
     return botones.length && titulo ? [h("div", { class: "grupo" }, titulo), ...botones] : botones;
   }));
@@ -57,6 +69,7 @@ function pintarMenu() {
 async function irA(d) {
   const m = menu.modulos.find(x => x.id === d.modulo);
   if (!m) return avisar("Tu puesto no tiene acceso a esa pantalla.", true);
+  cerrarMenuMovil();
   modulo = m; vista = d.vista ? { id: d.vista } : null; filtros = { ...(d.filtros || {}) }; carroSel = null;
   sinConsejosUnaVez = !!(d.accion || d.tarjeta?.indicacion || d.buscar);    // no tapar lo que se va a hacer
   await pintar();
@@ -67,21 +80,41 @@ async function irA(d) {
 
 /* ---------- pantalla de inicio ---------- */
 async function pintarInicio(turno) {
-  const [d, a] = await Promise.all([api("vista/patio.inventario"), api("alertas").catch(() => ({ alertas: [] }))]);
+  const [d, a, patioInfo] = await Promise.all([
+    api("vista/patio.inventario"),
+    api("alertas").catch(() => ({ alertas: [] })),
+    api("patio").catch(() => ({ estaciones: [] })),
+  ]);
   if (turno !== pintado) return;
-  $("#resumen").replaceChildren(...d.resumen.map(([n, v]) => h("button", { class: "tarjeta dato" + (v && ["Mal orden", "Con retención"].includes(n) ? " atencion" : ""),
-    onclick: () => irA(n === "Con retención" ? { modulo: "retenciones", vista: "retenciones.activas" } : { modulo: "patio", vista: "patio.inventario" }) },
-    h("b", {}, String(v)), n)));
+  $("#resumen").replaceChildren(...d.resumen.map(([n, v]) => h("button", {
+    class: "tarjeta dato" + (v && ["Mal orden", "Con retención"].includes(n) ? " atencion" : ""),
+    onclick: () => irA(n === "Con retención" ? { modulo: "retenciones", vista: "retenciones.activas" }
+      : n === "Mal orden" ? { modulo: "patio", vista: "patio.inventario" }
+      : { modulo: "patio", vista: "grafico" }),
+  }, h("b", { class: "tabular" }, String(v)), n)));
+
+  const ests = patioInfo?.estaciones || [];
+  const tienePatio = menu.modulos.some(m => m.id === "patio");
+
   $("#contenido").replaceChildren(
-    a.alertas.length ? h("section", { class: "alertas", "aria-label": "Requiere atención" }, h("h2", {}, "Requiere atención"),
+    a.alertas.length ? h("section", { class: "alertas", "aria-label": "Requiere atención" }, h("h2", {}, "Requiere atención en este turno"),
       a.alertas.map(x => h("button", { class: "alerta " + x.nivel, onclick: () => irA(x.ir) },
-        h("span", { class: "punto", "aria-hidden": "true" }), h("span", {}, x.texto), h("span", { class: "ir", "aria-hidden": "true" }, "›")))) : null,
+        h("span", { class: "punto", "aria-hidden": "true" }),
+        h("span", {}, h("span", { class: "insignia " + (x.nivel === "alta" ? "peligro" : "alerta") }, x.nivel === "alta" ? "Urgente" : "Aviso"), " ", x.texto),
+        h("span", { class: "ir", "aria-hidden": "true" }, "›")))) : null,
+    tienePatio && ests.length ? h("section", {},
+      h("h2", {}, "Abrir patio por terminal"),
+      h("div", { class: "terminales-rapidas" }, ests.slice(0, 6).map(e =>
+        h("button", { type: "button", class: "terminal-chip", onclick: () => { estacion = e.id; irA({ modulo: "patio", vista: "grafico" }); } },
+          `${e.codigo} · ${e.nombre}`)))) : null,
     h("h2", {}, "¿Qué quieres hacer?"),
     h("div", { class: "tareas" }, ayuda.tareas.filter(t => t.tarjeta && t.permitida).map(t =>
       h("button", { class: "tarea", "data-tarea": t.id, onclick: () => irA(t) }, dibujo(t.tarjeta.icono),
         h("span", {}, h("b", {}, t.titulo), h("small", {}, t.tarjeta.texto))))),
-    h("div", { class: "fila mas" }, h("button", { onclick: () => recorrido() }, "Ver el recorrido de bienvenida"),
-      h("button", { onclick: () => abrirChat() }, "Preguntar al asistente")));
+    h("div", { class: "fila mas" },
+      h("button", { type: "button", onclick: () => abrirPaleta() }, "⌕ Búsqueda rápida (Ctrl+K)"),
+      h("button", { type: "button", onclick: () => recorrido() }, "Ver el recorrido de bienvenida"),
+      h("button", { type: "button", onclick: () => abrirChat() }, "Preguntar al asistente")));
 }
 
 /* ---------- consejos ---------- */
@@ -127,8 +160,8 @@ function verConsejos() {
 
 const RECORRIDO = [
   ["👋 ¡Bienvenido!", "Este programa sirve para saber dónde está cada carro en las terminales de carga de Tren Maya y para anotar lo que pasa en cada patio. Te lo explico en 4 pasos."],
-  ["🧭 El menú", "A la izquierda (en el teléfono, arriba) están las secciones. En «Inicio» están las tareas más comunes."],
-  ["🖱️ Botones y pestañas", "Las pestañas cambian lo que ves. Los botones verdes registran algo nuevo y los botones de cada renglón actúan sobre ese registro. En las ventanas siempre puedes presionar «Cancelar»."],
+  ["🧭 Menú y búsqueda (Ctrl+K)", "A la izquierda (o en el botón ☰ en teléfono) están las secciones. Con la barra superior o Ctrl+K puedes saltar al instante a cualquier carro, estación u opción."],
+  ["🖱️ Patio visual y paneles", "En el patio gráfico puedes cambiar los colores (Estado, Destino, Peligrosos, Estadía), arrastrar carros entre vías y tocar cualquiera para ver su ficha lateral sin perder contexto."],
   ["💬 Si tienes dudas", "«Consejos» explica la pantalla en la que estás. El botón «¿Dudas?» abre el asistente: pregúntale con tus palabras."],
 ];
 function recorrido(i = 0) {
@@ -217,11 +250,25 @@ async function preguntar(texto) {
   } catch (e) { burbuja("bot", h("p", {}, e.message)); }
 }
 
-/* ---------- letra y color ---------- */
+/* ---------- letra y color (Modo Día / Modo Noche) ---------- */
 function preferencias() {
-  document.documentElement.classList.toggle("grande", guardado.leer("letra") === "grande");
-  document.body.classList.toggle("oscuro", guardado.leer("tema") === "oscuro");
+  const grande = guardado.leer("letra") === "grande";
+  const oscuro = guardado.leer("tema") === "oscuro";
+  document.documentElement.classList.toggle("grande", grande);
+  document.body.classList.toggle("oscuro", oscuro);
+  const btnLetra = $("#letra");
+  if (btnLetra) {
+    btnLetra.setAttribute("aria-pressed", grande ? "true" : "false");
+    btnLetra.classList.toggle("activo-toggle", grande);
+  }
+  const btnTema = $("#tema");
+  if (btnTema) {
+    btnTema.setAttribute("aria-pressed", oscuro ? "true" : "false");
+    btnTema.classList.toggle("activo-toggle", oscuro);
+    btnTema.replaceChildren(oscuro ? "☀️ " : "🌙 ", h("span", {}, oscuro ? "Día" : "Noche"));
+  }
 }
+
 function conectarAyuda() {
   preferencias();
   document.querySelectorAll("img.logo").forEach(i => {        // sin web/logo.png se muestra solo el nombre
@@ -232,10 +279,26 @@ function conectarAyuda() {
   $("#consejos-btn").onclick = () => verConsejos();
   $("#letra").onclick = () => { guardado.poner("letra", guardado.leer("letra") === "grande" ? "normal" : "grande"); preferencias(); };
   $("#tema").onclick = () => { guardado.poner("tema", guardado.leer("tema") === "oscuro" ? "claro" : "oscuro"); preferencias(); };
+  $("#paleta-btn")?.addEventListener("click", () => { if (typeof abrirPaleta === "function") abrirPaleta(); });
+  $("#menu-abrir")?.addEventListener("click", abrirMenuMovil);
+  $("#menu-cerrar")?.addEventListener("click", cerrarMenuMovil);
+  $("#menu-velo")?.addEventListener("click", cerrarMenuMovil);
+  $("#cajon-velo")?.addEventListener("click", () => { if (typeof cerrarCajon === "function") cerrarCajon(); });
+
   $("#ayuda-btn").append(dibujo("chat"), "¿Dudas?");
   $("#ayuda-btn").onclick = () => abrirChat();
   $("#chat-cerrar").onclick = cerrarChat;
   $("#chat").onkeydown = e => { if (e.key === "Escape") cerrarChat(); };
   $("#chat-forma").onsubmit = e => { e.preventDefault(); const c = $("#chat-texto"), t = c.value; c.value = ""; preguntar(t); };
   $("#ver-clave").onchange = e => { $("#acceso [name=clave]").type = e.target.checked ? "text" : "password"; };
+
+  document.addEventListener("keydown", e => {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k" && !$("#app").hidden) {
+      e.preventDefault();
+      if (typeof abrirPaleta === "function") abrirPaleta();
+    } else if (e.key === "Escape" && !document.querySelector("dialog[open]")) {
+      if ($("#cajon") && !$("#cajon").hidden && typeof cerrarCajon === "function") cerrarCajon();
+      else if (document.body.classList.contains("menu-abierto")) cerrarMenuMovil();
+    }
+  });
 }

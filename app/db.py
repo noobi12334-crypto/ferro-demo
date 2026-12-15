@@ -151,6 +151,14 @@ CREATE TABLE IF NOT EXISTS inspeccion(id INTEGER PRIMARY KEY, carro_id INTEGER N
   resultado TEXT NOT NULL, puntos TEXT NOT NULL, nota TEXT, via_id INTEGER REFERENCES via(id), creada_por TEXT NOT NULL, creada_en TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS inspeccion_foto(id INTEGER PRIMARY KEY, inspeccion_id INTEGER NOT NULL REFERENCES inspeccion(id),
   tipo TEXT NOT NULL, datos BLOB NOT NULL);
+CREATE TABLE IF NOT EXISTS bascula(id INTEGER PRIMARY KEY, codigo TEXT NOT NULL UNIQUE, nombre TEXT NOT NULL,
+  estacion_id INTEGER REFERENCES estacion(id), capacidad_kg INTEGER, ultima_calibracion TEXT, proxima_calibracion TEXT,
+  certificado TEXT, activa INTEGER NOT NULL DEFAULT 1);
+CREATE TABLE IF NOT EXISTS pesaje(id INTEGER PRIMARY KEY, folio TEXT NOT NULL UNIQUE, carro_id INTEGER NOT NULL REFERENCES carro(id),
+  bascula_id INTEGER NOT NULL REFERENCES bascula(id), bruto_kg INTEGER NOT NULL, tara_kg INTEGER NOT NULL, neto_kg INTEGER NOT NULL,
+  limite_kg INTEGER, sobrepeso_kg INTEGER NOT NULL DEFAULT 0, guia_numero TEXT, peso_documentado_kg INTEGER, diferencia_kg INTEGER,
+  resultado TEXT NOT NULL, valido INTEGER NOT NULL, observaciones TEXT, segundo INTEGER NOT NULL DEFAULT 0, via_id INTEGER REFERENCES via(id),
+  nota TEXT, creado_por TEXT NOT NULL, creado_en TEXT NOT NULL);
 """
 COLUMNAS_RED = {
     "estacion": [("tipo", "TEXT NOT NULL DEFAULT 'estacion'"), ("tramo_id", "INTEGER REFERENCES tramo(id)"), ("km", "REAL"),
@@ -218,6 +226,10 @@ def sembrar(con):
                                               "cp": cp, "intercambio": ic, "activa": 1})
     for a, b, km, nota in DISTANCIAS_TM:
         insertar(con, "distancia", {"origen_id": est[a], "destino_id": est[b], "km": km, "nota": nota})
+    hoy_ = datetime.now(timezone.utc).date()
+    insertar(con, "bascula", {"codigo": "BAS-POX-1", "nombre": "Báscula de vía Poxilá (DEMO)", "estacion_id": est["POX"], "capacidad_kg": 150000,
+        "ultima_calibracion": (hoy_ - timedelta(days=60)).isoformat(), "proxima_calibracion": (hoy_ + timedelta(days=120)).isoformat(),
+        "certificado": "DEMO-0001 (ficticio)", "activa": 1})
     cli = {}
     for cod, nom, cif, cd, edo, cp, sector, cred in [
             ("CEM", "CEMENTOS DEMO", "0000000000001", "MERIDA", "YU", "97000", "construccion", 0),

@@ -1,6 +1,6 @@
 """Patio, movimientos, retenciones, trenes e intercambio."""
 import json
-from datetime import datetime
+from datetime import datetime, timezone
 from .nucleo import (C, ReglaError, accion, actualizar, ahora, exigir, filas, fuente, hoy, insertar, si, una, vista)
 from . import peligrosos, reglas
 
@@ -93,6 +93,17 @@ def fecha_evento(d):
     return d["fecha"] + "T12:00:00+00:00"
 
 # ---------------------------------------------------------------- patio (gráfico) e inventario
+def _estadia_horas(llegada):
+    if not llegada:
+        return None
+    try:
+        d = datetime.fromisoformat(llegada if "T" in llegada else llegada + "T00:00:00+00:00")
+        if d.tzinfo is None:
+            d = d.replace(tzinfo=timezone.utc)
+        return max(0.0, (datetime.now(timezone.utc) - d).total_seconds() / 3600)
+    except ValueError:
+        return None
+
 def patio_grafico(con, estacion=None):
     est = filas(con, "SELECT id,codigo,nombre FROM estacion ORDER BY id")
     estacion = estacion or (est[0]["id"] if est else 0)
@@ -103,9 +114,24 @@ def patio_grafico(con, estacion=None):
             c["retenido"] = [r["nombre"] or r["tipo"] for r in retenciones_activas(con, c["id"])]
             c["no_sale"] = motivos_fuera(con, c)
             g = guia_activa(con, c)
-            c["peligro"] = peligrosos.etiqueta(peligrosos.peligro_de(con, g["stcc"])) if g and c["cargado"] else ""
+            pel = peligrosos.peligro_de(con, g["stcc"]) if g and c["cargado"] else None
+            c["peligro"] = peligrosos.etiqueta(pel)
+            c["peligro_clase"] = (pel["clase"] or "") if pel else ""
+            c["destino"] = c["block_to"] or (g["dest_cod"] if g else "") or ""
+            c["guia_numero"] = g["numero"] if g else ""
+            c["consignatario"] = (g["cons"] or "") if g else ""
+            c["mercancia"] = (g["merc_desc"] or g["stcc"] or "") if g else ""
+            carga_kg = (g["peso_kg"] or 0) if (g and c["cargado"]) else 0
+            c["peso_bruto_t"] = round(((c["tara_kg"] or 0) + carga_kg) / 1000, 1)
+            h = _estadia_horas(c["llegada"])
+            c["estadia_horas"] = round(h, 1) if h is not None else None
+            c["estadia_dias"] = round(h / 24, 1) if h is not None else None
+            mov = con.execute("SELECT estado FROM movimiento WHERE carro_id=? AND estado IN ('programado','simulado') ORDER BY id DESC LIMIT 1",
+                              (c["id"],)).fetchone()
+            c["mov_pendiente"] = mov["estado"] if mov else ""
         v["ocupado_m"] = round(sum(c["longitud_m"] for c in v["carros"]), 1)
         v["disponible_m"] = round(v["longitud_m"] - v["ocupado_m"], 1)
+        v["peso_bruto_t"] = round(sum(c["peso_bruto_t"] for c in v["carros"]), 1)
     return {"estaciones": est, "estacion": estacion, "vias": vias}
 
 INVENTARIO = """SELECT c.*, v.codigo via, e.codigo est, v.tipo tipo_via FROM carro c
@@ -297,7 +323,7 @@ def activas(con, f):
     args = []
     if f.get("tipo"):
         sql += " AND r.tipo=?"; args.append(f["tipo"])
-    out = [{"_id": r["id"], "Cola": r["nombre"] or r["tipo"],
+    out = [{"_id": r["id"], "_es_unidad": not r["inicial"], "Cola": r["nombre"] or r["tipo"],
             "Equipo": f"{r['inicial']} {r['numero']}" if r["inicial"] else f"{r['ui']} {r['un']}", "Vía": r["via"] or "",
             "Motivo": r["motivo"], "Impide salida": si(r["impide_salida"]), "Desde": r["creada_en"][:16].replace("T", " ")}
            for r in con.execute(sql + " ORDER BY r.id", args)]
@@ -378,8 +404,11 @@ def formar(con, u, d):
     return {"mensaje": f"Tren #{tid} formado con {len(buenos)} carros." + (" Fuera: " + "; ".join(fuera) if fuera else "") + revision}
 
 def guia_activa(con, c):
-    return con.execute("""SELECT g.*, cl.nombre cons FROM guia g LEFT JOIN cliente cl ON cl.id=g.consignatario_id
-        WHERE inicial=? AND numero_carro=? AND g.estado IN ('activa','emitida') ORDER BY g.id DESC""", (c["inicial"], c["numero"])).fetchone()
+    return con.execute("""SELECT g.*, cl.nombre cons, rem.nombre rem, o.codigo orig_cod, d.codigo dest_cod, m.descripcion merc_desc
+        FROM guia g LEFT JOIN cliente cl ON cl.id=g.consignatario_id LEFT JOIN cliente rem ON rem.id=g.remitente_id
+        LEFT JOIN estacion o ON o.id=g.origen_id LEFT JOIN estacion d ON d.id=g.destino_id
+        LEFT JOIN mercancia m ON m.stcc=g.stcc
+        WHERE g.inicial=? AND g.numero_carro=? AND g.estado IN ('activa','emitida') ORDER BY g.id DESC""", (c["inicial"], c["numero"])).fetchone()
 
 def motivos_fuera(con, c):
     """Por qué un carro no puede ir en un tren de salida (lista vacía = sí puede)."""
@@ -502,3 +531,105 @@ def anular(con, u, d):
     if t["estado"] not in ("en_formación", "anticipado"):
         raise ReglaError("Ese tren ya no puede anularse.")
     actualizar(con, "tren", t["id"], {"estado": "anulado"})
+
+# ---------------------------------------------------------------- drill-down (drawer) y búsqueda global (command palette)
+def detalle_carro(con, ident):
+    """Ficha completa de un carro (por id o inicial+número) para el panel lateral."""
+    from . import historial
+    if str(ident).isdigit():
+        c = carro_por_id(con, int(ident))
+    else:
+        ini, num = historial._separar(ident)
+        c = buscar_carro(con, ini, num) if ini else None
+        if not c:
+            raise ReglaError("Carro inexistente.", 404)
+    via = con.execute("""SELECT v.id, v.codigo, v.nombre, v.tipo, e.id est_id, e.codigo est, e.nombre est_nombre
+                         FROM via v JOIN estacion e ON e.id=v.estacion_id WHERE v.id=?""", (c["via_id"] or 0,)).fetchone()
+    g = guia_activa(con, c)
+    pel = peligrosos.peligro_de(con, g["stcc"]) if g and c["cargado"] else None
+    carga_kg = (g["peso_kg"] or 0) if (g and c["cargado"]) else 0
+    h = _estadia_horas(c["llegada"]) if c["en_linea"] else None
+    mov = con.execute("SELECT id, estado, tipo FROM movimiento WHERE carro_id=? AND estado IN ('programado','simulado') ORDER BY id DESC LIMIT 1",
+                      (c["id"],)).fetchone()
+    rets = [{"id": r["id"], "tipo": r["tipo"], "nombre": r["nombre"] or r["tipo"], "motivo": r["motivo"],
+             "desde": (r["creada_en"] or "")[:16].replace("T", " "), "impide_salida": bool(r["impide_salida"])}
+            for r in retenciones_activas(con, c["id"])]
+    insps = []
+    for i in filas(con, """SELECT i.*, (SELECT GROUP_CONCAT(id) FROM inspeccion_foto WHERE inspeccion_id=i.id) fotos
+                           FROM inspeccion i WHERE i.carro_id=? ORDER BY i.id DESC LIMIT 5""", c["id"]):
+        insps.append({"id": i["id"], "fecha": (i["creada_en"] or "")[:16].replace("T", " "), "tipo": i["tipo"],
+                      "resultado": i["resultado"], "nota": i["nota"] or "", "por": i["creada_por"],
+                      "fotos": [int(x) for x in (i["fotos"] or "").split(",") if x]})
+    return {
+        "carro": {
+            "id": c["id"], "inicial": c["inicial"], "numero": c["numero"], "tipo": c["tipo"], "tipo_aar": c["tipo_aar"] or "",
+            "longitud_m": c["longitud_m"], "tara_kg": c["tara_kg"], "capacidad_kg": c["capacidad_kg"],
+            "cargado": bool(c["cargado"]), "mal_orden": bool(c["mal_orden"]), "restriccion": c["restriccion"] or "",
+            "inspeccion_pendiente": bool(c["inspeccion_pendiente"]), "en_linea": bool(c["en_linea"]),
+            "via_id": c["via_id"], "via": via["codigo"] if via else "", "via_nombre": via["nombre"] if via else "",
+            "via_tipo": via["tipo"] if via else "", "estacion_id": via["est_id"] if via else None,
+            "estacion": via["est"] if via else "", "estacion_nombre": via["est_nombre"] if via else "",
+            "posicion": c["posicion"], "block_to": c["block_to"] or "", "switch_to": c["switch_to"] or "",
+            "llegada": (c["llegada"] or "")[:16].replace("T", " "),
+            "estadia_horas": round(h, 1) if h is not None else None,
+            "estadia_dias": round(h / 24, 1) if h is not None else None,
+            "peso_bruto_t": round(((c["tara_kg"] or 0) + carga_kg) / 1000, 1),
+            "no_sale": motivos_fuera(con, c),
+            "mov_pendiente": dict(mov) if mov else None,
+        },
+        "guia": {
+            "id": g["id"], "numero": g["numero"], "estado": g["estado"], "fecha": g["fecha"],
+            "origen": g["orig_cod"] or "", "destino": g["dest_cod"] or "", "remitente": g["rem"] or "",
+            "consignatario": g["cons"] or "", "stcc": g["stcc"] or "", "mercancia": g["merc_desc"] or "",
+            "peso_kg": g["peso_kg"], "pago": g["pago"] or "", "ruta": g["ruta"] or "", "sello": g["sello"] or "",
+            "referencia": g["referencia"] or "",
+            "peligro": {"etiqueta": peligrosos.etiqueta(pel), "onu": pel["onu"], "clase": pel["clase"], "gre": pel["gre"]} if pel else None,
+        } if g else None,
+        "retenciones": rets,
+        "inspecciones": insps,
+        "historial": [{"fecha": historial._fecha(x["fecha"]), "que": x["que"], "donde": x["donde"],
+                       "detalle": x["detalle"], "quien": x["quien"], "tipo": x["tipo"]}
+                      for x in historial.linea_de_tiempo(con, c)[:15]],
+    }
+
+def detalle_tren(con, tren_id):
+    """Ficha de un tren y su consist ordenado para el panel lateral."""
+    t = una(con, """SELECT t.*, e.codigo est, e.nombre est_nombre FROM tren t LEFT JOIN estacion e ON e.id=t.estacion_id WHERE t.id=?""",
+            tren_id, error="Tren inexistente.")
+    carros = []
+    for x in filas(con, "SELECT * FROM tren_carro WHERE tren_id=? ORDER BY secuencia", t["id"]):
+        c = buscar_carro(con, x["inicial"], x["numero"])
+        pel = peligrosos.peligro_de(con, x["stcc"]) if x["cargado"] else None
+        carros.append({"secuencia": x["secuencia"], "carro_id": c["id"] if c else None,
+                       "inicial": x["inicial"], "numero": x["numero"], "tipo_aar": x["tipo_aar"] or "",
+                       "cargado": bool(x["cargado"]), "stcc": x["stcc"] or "", "guia_numero": x["guia_numero"] or "",
+                       "consignatario": x["consignatario"] or "", "peligro": peligrosos.etiqueta(pel)})
+    malos, avisos = peligrosos.revisar_tren(con, t["id"])
+    return {"tren": {"id": t["id"], "identificacion": t["identificacion"], "direccion": t["direccion"],
+                     "ferrocarril": t["ferrocarril"] or "", "estado": t["estado"], "estacion": t["est"] or "",
+                     "estacion_nombre": t["est_nombre"] or "", "eta": t["eta"] or "", "creado_en": (t["creado_en"] or "")[:16].replace("T", " ")},
+            "carros": carros, "incompatibles": malos, "avisos": avisos}
+
+def buscar_global(con, texto):
+    """Búsqueda rápida de carros, estaciones y trenes para la paleta de comandos."""
+    q = (texto or "").strip()
+    if not q:
+        return {"carros": [], "estaciones": [], "trenes": []}
+    like = "%" + q.upper().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+    plano = "%" + q.upper().replace(" ", "").replace("-", "").replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+    carros = filas(con, """SELECT c.id, c.inicial, c.numero, c.tipo, c.cargado, c.mal_orden, c.en_linea,
+                                  v.codigo via, e.codigo est,
+                                  (SELECT COUNT(*) FROM retencion r WHERE r.carro_id=c.id AND r.liberada_en IS NULL) ret_n
+                           FROM carro c LEFT JOIN via v ON v.id=c.via_id LEFT JOIN estacion e ON e.id=v.estacion_id
+                           WHERE UPPER(c.inicial||c.numero) LIKE ? ESCAPE '\\' OR UPPER(c.inicial||' '||c.numero) LIKE ? ESCAPE '\\'
+                           ORDER BY c.en_linea DESC, c.inicial, c.numero LIMIT 8""", plano, like)
+    estaciones = filas(con, """SELECT id, codigo, nombre, tipo FROM estacion
+                               WHERE UPPER(codigo) LIKE ? ESCAPE '\\' OR UPPER(nombre) LIKE ? ESCAPE '\\'
+                               ORDER BY id LIMIT 6""", like, like)
+    trenes = filas(con, """SELECT t.id, t.identificacion, t.direccion, t.estado, t.ferrocarril,
+                                  (SELECT COUNT(*) FROM tren_carro x WHERE x.tren_id=t.id) n
+                           FROM tren t
+                           WHERE UPPER(t.identificacion) LIKE ? ESCAPE '\\' OR CAST(t.id AS TEXT)=?
+                                 OR UPPER(COALESCE(t.ferrocarril,'')) LIKE ? ESCAPE '\\'
+                           ORDER BY t.id DESC LIMIT 6""", like, q.lstrip("#"), like)
+    return {"carros": carros, "estaciones": estaciones, "trenes": trenes}

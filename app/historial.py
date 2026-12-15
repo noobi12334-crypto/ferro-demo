@@ -6,7 +6,7 @@ from .patio import buscar_carro, retenciones_activas
 HECHOS = {"alta": "Dado de alta", "traslado": "Movido de vía", "colocacion": "Colocado con el cliente", "liberacion": "Liberado por el cliente",
           "carga": "Cargado", "descarga": "Descargado", "anulacion_carga": "Se anuló la carga", "mal_orden": "Marcado en mal orden",
           "mo_liberado": "Reparado (sale de mal orden)", "inspeccion": "Inspeccionado", "intercambio_entrada": "Llegó en tren",
-          "intercambio_salida": "Salió en tren", "correccion": "Corrección de inventario"}
+          "intercambio_salida": "Salió en tren", "correccion": "Corrección de inventario", "pesaje": "Pesado en báscula"}
 ESTADOS = {"programado": "programado, falta confirmar", "simulado": "solo simulado, no cambia nada"}
 
 def _fecha(x):

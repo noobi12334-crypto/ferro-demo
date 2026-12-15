@@ -25,6 +25,11 @@ PERMISOS = {
     "comercial": {"comercial", "admin"},
     "liberar": {"jefe_patio", "mesa_carros", "comercial", "admin"},
     "automatizar": {"jefe_patio", "admin"},
+    "bascula": {"mesa_carros", "jefe_patio", "admin"},
+    "mantenimiento": {"jefe_patio", "admin"},
+    "documentos": {"mesa_carros", "jefe_patio", "comercial", "edi", "admin"},
+    "incidencias": {"mesa_carros", "jefe_patio", "rampa", "comercial", "edi", "admin"},
+    "capacitacion": {"mesa_carros", "jefe_patio", "edi", "rampa", "comercial", "admin"},
     "maestros": {"admin"},
     "utilerias": {"admin"},
     "seguridad": {"admin"},
@@ -91,10 +96,15 @@ def actualizar(con, tabla, ident, datos):
         con.execute(f"UPDATE {tabla} SET {','.join(k + '=?' for k in datos)} WHERE id=?", [*datos.values(), ident])
 
 # ---------------------------------------------------------------- registro de interfaz
-MODULOS = [("red", "Mapa de la red"), ("patio", "Patio"), ("trenes", "Trenes e intercambio"), ("personal", "Control de personal"), ("guias", "Guías y eBOL"), ("pedidos", "Pedidos de carros"),
-           ("retenciones", "Retenciones"), ("intermodal", "Intermodal"), ("edi", "Centro EDI"), ("automatizacion", "Automatización"),
-           ("cobros", "Demoras y cargos"), ("tarifas", "Tarifas"), ("reportes", "Reportes"), ("catalogos", "Catálogos"),
-           ("utilerias", "Utilerías"), ("seguridad", "Seguridad y bitácora")]
+MODULOS = [("pizarra", "Pizarras operativas"), ("red", "Mapa de la red"), ("patio", "Patio y Mesa de Carros"),
+           ("trenes", "Camino e intercambios"), ("basculas", "Básculas e inspección"), ("mantenimiento", "Mantenimiento y locomotoras"),
+           ("documentos", "Documentación ferroviaria"), ("logistica", "Logística y planeación"),
+           ("personal", "Control de personal"), ("guias", "Guías y eBOL"), ("pedidos", "Pedidos de carros"),
+           ("retenciones", "Retenciones"), ("intermodal", "Intermodal"), ("edi", "Centro EDI"),
+           ("automatizacion", "Automatización"), ("cobros", "Demoras y cargos"), ("tarifas", "Tarifas"),
+           ("reportes", "Reportes y estadísticas"), ("capacitacion", "Autocapacitación"),
+           ("conocimiento", "FerroIA y conocimiento"), ("simulacion", "Simulador ferroviario"),
+           ("catalogos", "Catálogos"), ("utilerias", "Utilerías"), ("seguridad", "Seguridad y bitácora")]
 VISTAS, ACCIONES = {}, {}
 
 def C(nombre, titulo, tipo="texto", req=False, opciones=None, valor=None):

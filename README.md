@@ -159,6 +159,23 @@ conserva sus estaciones; ahí la red se agrega con el botón.
   con autorización de Tren Maya.
 - La pantalla de entrada siempre dice que es un prototipo con datos ficticios.
 
+## Básculas
+
+**Básculas → Registrar pesaje** (opción `4.7`): se elige el carro y la báscula y se captura el peso bruto. La tara
+se toma del carro si se deja vacía. El sistema:
+
+- calcula el neto;
+- revisa el sobrepeso contra el límite del carro (tara + capacidad);
+- compara el neto con el peso de la guía (tolerancia del 3 %, parámetro `tolerancia_peso_pct`);
+- genera un ticket con folio (`BAS-POX-1-00001`) que aparece en el historial del carro.
+
+Si hay sobrepeso, el carro queda con **inspección pendiente**, pero la báscula no lo retiene ni lo mueve: Patio
+decide qué hacer. Con la calibración vencida se puede pesar, pero el ticket sale «no válido para cobro».
+
+También hay pestañas para «Pendientes de pesaje» (carros cargados sin pesar desde su llegada) y para «Básculas y
+calibración». Las bases nuevas traen una báscula de demostración en Poxilá; en una base existente, el
+administrador la da de alta y registra su calibración.
+
 ## Arrastrar carros y armar trenes
 
 - **Patio → Vista gráfica:** arrastra un carro (con el ratón o con el dedo) a otra vía. Al soltarlo se elige:

@@ -7,13 +7,13 @@ from urllib.parse import parse_qs, unquote, urlsplit
 
 from . import VERSION, db, nucleo
 from . import patio, comercial, intermodal, edi, reglas, catalogos, utilerias, seguridad, reportes, personal   # registran vistas y acciones
-from . import asistente, alertas, respaldos, red, historial, toneladas, inspeccion
+from . import asistente, alertas, respaldos, red, historial, toneladas, inspeccion, basculas
 from . import ia                    # después de los módulos: lee sus vistas y acciones
 from .nucleo import ReglaError, ACCIONES, VISTAS, FUENTES, MODULOS, puede, exigir
 
 WEB = Path(__file__).resolve().parent.parent / "web"
 ESTATICOS = {"/": ("index.html", "text/html"), "/index.html": ("index.html", "text/html"),
-             "/app.js": ("app.js", "text/javascript"), "/ayuda.js": ("ayuda.js", "text/javascript"), "/opciones.js": ("opciones.js", "text/javascript"), "/arrastre.js": ("arrastre.js", "text/javascript"), "/estilos.css": ("estilos.css", "text/css"),
+             "/app.js": ("app.js", "text/javascript"), "/ayuda.js": ("ayuda.js", "text/javascript"), "/opciones.js": ("opciones.js", "text/javascript"), "/arrastre.js": ("arrastre.js", "text/javascript"), "/drawer.js": ("drawer.js", "text/javascript"), "/estilos.css": ("estilos.css", "text/css"),
              "/marca.css": ("marca.css", "text/css"), "/logo.png": ("logo.png", "image/png"),
              "/manifest.json": ("manifest.json", "application/manifest+json"),
              "/icono-192.png": ("icono-192.png", "image/png"), "/icono-512.png": ("icono-512.png", "image/png")}
@@ -117,8 +117,25 @@ class Aplicacion:
         return nucleo.ejecutar(con, u, pet["param"], b)
 
     def patio_grafico(self, con, u, b, pet):
+        exigir(u, "ver")
         e = pet["consulta"].get("estacion")
         return patio.patio_grafico(con, int(e) if e else None)
+
+    def carro(self, con, u, b, pet):
+        exigir(u, "ver")
+        return patio.detalle_carro(con, pet["param"])
+
+    def tren(self, con, u, b, pet):
+        exigir(u, "ver")
+        try:
+            ident = int(pet["param"])
+        except ValueError:
+            raise ReglaError("Tren inexistente.", 404)
+        return patio.detalle_tren(con, ident)
+
+    def buscar(self, con, u, b, pet):
+        exigir(u, "ver")
+        return patio.buscar_global(con, pet["consulta"].get("q", ""))
 
     def ayuda(self, con, u, b, pet):
         return asistente.contenido(u)
@@ -155,13 +172,15 @@ class Aplicacion:
     def resolver(self, metodo, ruta):
         fijas = {("POST", "/api/entrar"): (self.entrar, True), ("POST", "/api/salir"): (self.salir, False),
                  ("GET", "/api/menu"): (self.menu, False), ("GET", "/api/patio"): (self.patio_grafico, False),
+                 ("GET", "/api/buscar"): (self.buscar, False),
                  ("GET", "/api/ayuda"): (self.ayuda, False), ("GET", "/api/alertas"): (self.avisos, False), ("POST", "/api/asistente"): (self.preguntar, False),
                  ("POST", "/api/ia"): (self.preguntar_ia, False), ("POST", "/api/ia/reiniciar"): (self.reiniciar_ia, False)}
         if (metodo, ruta) in fijas:
             return (*fijas[(metodo, ruta)], "")
         for m, prefijo, fn in (("GET", "/api/formulario/", self.formulario), ("GET", "/api/vista/", self.ver),
                                ("POST", "/api/accion/", self.hacer), ("GET", "/api/edi/", self.mensaje),
-                               ("GET", "/api/foto/", self.foto)):
+                               ("GET", "/api/foto/", self.foto), ("GET", "/api/carro/", self.carro),
+                               ("GET", "/api/tren/", self.tren)):
             if metodo == m and ruta.startswith(prefijo) and len(ruta) > len(prefijo):
                 return fn, False, ruta[len(prefijo):]
         return None

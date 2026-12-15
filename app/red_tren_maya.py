@@ -31,3 +31,14 @@ TERMINALES_TM = [   # código, nombre, tipo, tramo, municipio, estado, especiali
 # Datos de demostración por terminal: código postal y claves FSAC/SPLC FICTICIAS (las reales las asigna Railinc).
 DEMO_TERMINAL = {"POX": ("97390", "10001", "900001"), "CUN": ("77500", "10002", "900002"), "PAL": ("29960", "10003", "900003"),
                  "PRG": ("97320", "10004", "900004"), "CTM": ("77000", "10005", "900005")}
+
+# Distancias por vía entre terminales vecinas, en km. Solo Poxilá – Progreso (48.7) es un dato publicado; las demás son
+# APROXIMADAS a partir de la longitud anunciada de los tramos y deben confirmarse con el área de operación.
+# Las distancias entre terminales que no son vecinas se calculan sumando por la ruta más corta.
+DISTANCIAS_TM = [
+    ("POX", "PRG", 48.7, "Ramal de carga Poxilá – Progreso (dato publicado)"),
+    ("POX", "CUN", 330, "Aproximada: tramos 3 y 4"),
+    ("POX", "PAL", 560, "Aproximada: tramos 1, 2 y 3"),
+    ("CUN", "CTM", 375, "Aproximada: tramos 5 y 6"),
+    ("PAL", "CTM", 515, "Aproximada: tramos 1 y 7"),
+]

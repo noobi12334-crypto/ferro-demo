@@ -159,6 +159,17 @@ conserva sus estaciones; ahí la red se agrega con el botón.
   con autorización de Tren Maya.
 - La pantalla de entrada siempre dice que es un prototipo con datos ficticios.
 
+## Toneladas-kilómetro
+
+**Reportes → Toneladas-kilómetro** multiplica las toneladas de cada guía cargada (no anulada ni en borrador) por los
+kilómetros por vía entre su origen y su destino. Se agrupa por cliente que paga, por origen y destino, por mercancía,
+por mes o guía por guía, con rango de fechas, y muestra la participación de cada grupo. Las distancias están en
+**Catálogos → Distancias**: basta capturar las de estaciones vecinas, porque el programa suma por la ruta más corta
+(Progreso – Cancún = Progreso – Poxilá + Poxilá – Cancún). Una base nueva ya trae las distancias entre terminales; en
+una base anterior se cargan con el botón «Cargar distancias entre terminales de Tren Maya». **Solo Poxilá – Progreso
+(48.7 km) es un dato publicado; las demás son aproximadas** y deben confirmarse con el área de operación. Las guías
+de una ruta sin distancia se cuentan aparte en «Sin distancia capturada».
+
 ## Historial de un carro
 
 En **Patio → Historial de un carro** se escribe la inicial y el número (por ejemplo DEMO 1003) y aparece todo lo que

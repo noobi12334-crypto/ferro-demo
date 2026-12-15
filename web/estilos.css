@@ -1,4 +1,6 @@
-/* Colores: ver marca.css */
+/* Colores de respaldo (los mismos de marca.css): si marca.css no carga, la página no se queda sin colores. Para cambiarlos, edita marca.css. */
+:root{--fondo:#f3f6f6;--panel:#fff;--texto:#14262b;--suave:#566a70;--borde:#d3dfe0;--acento:#1a7a67;--lado:#062e37;--menta:#65c8ae}
+body.oscuro{--fondo:#041e24;--panel:#0b2b33;--texto:#e4efee;--suave:#9bb3b4;--borde:#1d4650;--acento:#1a7a67;--lado:#03181d;--menta:#65c8ae}
 *{box-sizing:border-box}[hidden]{display:none!important}
 html.grande body{zoom:1.18}
 body{margin:0;font:16px/1.5 system-ui,sans-serif;background:var(--fondo);color:var(--texto)}

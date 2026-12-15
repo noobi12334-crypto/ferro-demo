@@ -26,6 +26,8 @@ CATALOGOS = [
         C("km", "Kilómetro (cadenamiento)", "numero"), C("municipio", "Municipio"), C("estado", "Estado"), C("pais", "País"),
         C("especialidad", "Qué maneja (combustibles, contenedores…)"), C("fsac", "FSAC"), C("splc", "SPLC"), C("cp", "Código postal"),
         C("intercambio", "Punto de intercambio", SI_NO), C("activa", "En operación", SI_NO, valor=1)]),
+    ("distancia", "Distancias", [C("origen_id", "Desde", "entero", True, "estaciones"), C("destino_id", "Hasta", "entero", True, "estaciones"),
+        C("km", "Kilómetros por vía", "numero", True), C("nota", "De dónde sale el dato")]),
     ("via", "Vías", [C("estacion_id", "Estación", "entero", True, "estaciones"), C("codigo", "Código", req=True), C("nombre", "Nombre", req=True),
         C("tipo", "Tipo", req=True, opciones=TIPOS_VIA), C("longitud_m", "Longitud (m)", "numero", True),
         C("cliente_id", "Cliente atendido", "entero", opciones="clientes")]),
@@ -69,6 +71,13 @@ def _fijar(tabla, titulo, campos):
             raise ReglaError("El correo no es válido.", 400)
         if d.get("km_inicio") is not None and d.get("km_fin") is not None and d["km_fin"] < d["km_inicio"]:
             raise ReglaError("El kilómetro final no puede ser menor que el inicial.", 400)
+        if tabla == "distancia":
+            if d["origen_id"] == d["destino_id"]:
+                raise ReglaError("Desde y hasta deben ser estaciones distintas.", 400)
+            if not d["km"] or d["km"] <= 0:
+                raise ReglaError("Los kilómetros deben ser mayores que cero.", 400)
+            if con.execute("SELECT 1 FROM distancia WHERE origen_id=? AND destino_id=?", (d["destino_id"], d["origen_id"])).fetchone():
+                raise ReglaError("Esa distancia ya está capturada en sentido contrario; edita ese registro.", 400)
         if "longitud_m" in d and not d["longitud_m"]:
             raise ReglaError("La longitud debe ser mayor que cero.", 400)
         return d
@@ -135,9 +144,10 @@ def _fijar(tabla, titulo, campos):
         llave = campos[1 if tabla == "via" else 0]["nombre"]
         for i, r in enumerate(lector, 2):
             r = {(k or "").strip().lower(): (v or "").strip() for k, v in r.items() if k}
-            for campo, t in (("cliente_id", "cliente"), ("estacion_id", "estacion"), ("tramo_id", "tramo")):
+            for campo, t, tabla_ref in (("cliente_id", "cliente", "cliente"), ("estacion_id", "estacion", "estacion"),
+                                        ("tramo_id", "tramo", "tramo"), ("origen_id", "origen", "estacion"), ("destino_id", "destino", "estacion")):
                 if campo in nombres and r.get(t):
-                    x = con.execute(f"SELECT id FROM {t} WHERE codigo=?", (r[t].upper(),)).fetchone()
+                    x = con.execute(f"SELECT id FROM {tabla_ref} WHERE codigo=?", (r[t].upper(),)).fetchone()
                     if not x:
                         raise ReglaError(f"Renglón {i}: no existe {t} «{r[t]}».", 400)
                     r[campo] = x["id"]
@@ -168,7 +178,7 @@ def _tramos(con):
     return [(r["id"], f"{r['codigo']} · {r['nombre']}") for r in con.execute("SELECT * FROM tramo ORDER BY codigo")]
 
 # ---------------------------------------------------------------- red de Tren Maya
-from .red_tren_maya import TERMINALES_TM, TRAMOS_TM   # noqa: E402
+from .red_tren_maya import DISTANCIAS_TM, TERMINALES_TM, TRAMOS_TM   # noqa: E402
 
 @accion("catalogos", "tramo__red_tren_maya", "Cargar tramos y terminales de Tren Maya", "maestros",
         nota="Agrega los 7 tramos, los ramales de Poxilá y las 5 terminales de carga anunciadas (Palenque, Poxilá, Progreso, Cancún "
@@ -197,3 +207,23 @@ def red_tren_maya(con, u, d):
     if omitidos:
         mensaje += f" Ya existían y no se tocaron: {', '.join(omitidos)}."
     return {"mensaje": mensaje + " Faltan las vías de cada terminal: agrégalas en la pestaña «Vías»."}
+
+@accion("catalogos", "distancia__tren_maya", "Cargar distancias entre terminales de Tren Maya", "maestros",
+        nota="Agrega las distancias entre terminales vecinas (Poxilá – Progreso, Poxilá – Cancún, Poxilá – Palenque, Cancún – Chetumal "
+             "y Palenque – Chetumal). Solo Poxilá – Progreso es un dato publicado; las demás son aproximadas y deben confirmarse. "
+             "No cambia las que ya estén capturadas.")
+def distancias_tren_maya(con, u, d):
+    est = {r["codigo"]: r["id"] for r in con.execute("SELECT id, codigo FROM estacion")}
+    nuevas, omitidas = [], []
+    for a, b, km, nota in DISTANCIAS_TM:
+        par = f"{a}–{b}"
+        if a not in est or b not in est:
+            omitidas.append(par + " (falta la terminal)")
+        elif con.execute("SELECT 1 FROM distancia WHERE (origen_id=? AND destino_id=?) OR (origen_id=? AND destino_id=?)",
+                         (est[a], est[b], est[b], est[a])).fetchone():
+            omitidas.append(par)
+        else:
+            insertar(con, "distancia", {"origen_id": est[a], "destino_id": est[b], "km": km, "nota": nota})
+            nuevas.append(par)
+    mensaje = f"Se agregaron {len(nuevas)} distancias."
+    return {"mensaje": mensaje + (f" No se tocaron: {', '.join(omitidas)}." if omitidas else "")}

@@ -119,6 +119,15 @@ TAREAS = [
        ["En «Inventario en línea» busca el carro.", "Para marcarlo: presiona «Mal orden» y escribe el defecto.",
         "Cuando esté reparado: presiona «Liberar MO» y anota quién lo autorizó (Jefe de Patio o Administrador)."],
        "mal orden defecto averiado descompuesto dano roto reparar reparado mantenimiento taller", permiso="mover"),
+    _t("toneladas_km", "Ver las toneladas-kilómetro", "reportes", "reportes.toneladas_km",
+       ["Entra a «Reportes», pestaña «Toneladas-kilómetro».", "Elige cómo agrupar: por cliente, por origen y destino, por mercancía, por mes o cada guía.",
+        "Si quieres, pon las fechas «Desde» y «Hasta».",
+        "Si la tarjeta «Sin distancia capturada» no está en cero, falta la distancia de alguna ruta: agrégala en Catálogos → Distancias."],
+       "toneladas kilometro toneladas-km tkm ton km volumen transportado productividad distancia recorrido trafico"),
+    _t("distancias", "Capturar la distancia entre dos estaciones", "catalogos", "catalogos.distancia",
+       ["Entra a «Catálogos», pestaña «Distancias».", "Presiona «Nuevo registro», elige desde, hasta y los kilómetros por vía.",
+        "Basta con capturar estaciones vecinas: el programa suma por la ruta más corta para las demás."],
+       "distancia distancias kilometros km entre estaciones terminales ruta", permiso="maestros", accion="catalogos.nuevo_distancia"),
     _t("historial_carro", "Ver todo lo que le pasó a un carro", "patio", "patio.historial",
        ["Entra a «Patio», pestaña «Historial de un carro».", "Escribe la inicial y el número, por ejemplo DEMO 1003, y presiona Enter.",
         "Arriba ves dónde está ahora; abajo, del hecho más reciente al más antiguo.",
@@ -280,6 +289,7 @@ TAREAS = [
 
 # (palabra que se muestra, otras formas de decirla, explicación)
 TERMINOS = [
+    ("Toneladas-kilómetro", "toneladas km,tkm,ton-km,toneladas kilometro", "Medida del trabajo de transporte: toneladas de carga por kilómetros recorridos. 60 toneladas llevadas 330 km son 19 800 toneladas-km."),
     ("Número ONU", "onu,numero onu,un1203", "Número de 4 cifras que identifica un material peligroso en todo el mundo, por ejemplo UN1203 es gasolina. Va en las placas del carro."),
     ("Clase de riesgo", "clase,clase de peligro,riesgo secundario", "Tipo de peligro del material: 2.1 gas inflamable, 3 líquido inflamable, 5.1 oxidante, 8 corrosivo, etc. Algunas clases no deben ir en carros juntos."),
     ("Guía GRE", "gre,guia de respuesta,guia de emergencia", "Número de 3 cifras de la Guía de Respuesta en Caso de Emergencia: dice qué hacer si hay fuga, derrame o incendio de ese material."),

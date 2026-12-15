@@ -145,6 +145,8 @@ def preparar_personal(con):
 ESQUEMA_RED = """
 CREATE TABLE IF NOT EXISTS tramo(id INTEGER PRIMARY KEY, codigo TEXT UNIQUE NOT NULL, nombre TEXT NOT NULL,
   origen TEXT, destino TEXT, km_inicio REAL, km_fin REAL, carga INTEGER NOT NULL DEFAULT 1);
+CREATE TABLE IF NOT EXISTS distancia(id INTEGER PRIMARY KEY, origen_id INTEGER NOT NULL REFERENCES estacion(id),
+  destino_id INTEGER NOT NULL REFERENCES estacion(id), km REAL NOT NULL CHECK(km>0), nota TEXT, UNIQUE(origen_id,destino_id));
 """
 COLUMNAS_RED = {
     "estacion": [("tipo", "TEXT NOT NULL DEFAULT 'estacion'"), ("tramo_id", "INTEGER REFERENCES tramo(id)"), ("km", "REAL"),
@@ -195,7 +197,7 @@ def inicializar(con, clave_demo):
 ORDEN_TERMINALES = ["POX", "PRG", "CUN", "PAL", "CTM"]      # Poxilá primero: es la que abre la vista gráfica
 
 def sembrar(con):
-    from .red_tren_maya import DEMO_TERMINAL, TERMINALES_TM, TRAMOS_TM
+    from .red_tren_maya import DEMO_TERMINAL, DISTANCIAS_TM, TERMINALES_TM, TRAMOS_TM
     for k, v in {"ferrocarril_scac": "FDEM", "ferrocarril_nombre": "Gestión de carga · prototipo", "moneda": "MXN"}.items():
         insertar(con, "parametro", {"clave": k, "valor": v})
     tramo = {}
@@ -210,6 +212,8 @@ def sembrar(con):
         est[cod] = insertar(con, "estacion", {"codigo": cod, "nombre": nom, "tipo": tipo, "tramo_id": tramo[tr], "municipio": municipio,
                                               "estado": edo, "pais": "MX", "especialidad": especialidad, "fsac": fsac, "splc": splc,
                                               "cp": cp, "intercambio": ic, "activa": 1})
+    for a, b, km, nota in DISTANCIAS_TM:
+        insertar(con, "distancia", {"origen_id": est[a], "destino_id": est[b], "km": km, "nota": nota})
     cli = {}
     for cod, nom, cif, cd, edo, cp, sector, cred in [
             ("CEM", "CEMENTOS DEMO", "0000000000001", "MERIDA", "YU", "97000", "construccion", 0),

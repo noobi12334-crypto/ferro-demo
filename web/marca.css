@@ -1,8 +1,19 @@
-/* Marca de la interfaz: colores. Para usar los colores oficiales de Tren Maya, cambia SOLO los valores de este archivo.
-   --lado:    fondo del menú lateral (oscuro)
-   --acento:  botones principales, pestaña activa y enlaces
+/* Marca de la interfaz: colores. Para cambiarlos, edita SOLO los valores de este archivo.
+   Tomados del encabezado público de Tren Maya: fondo petróleo #062e37 y verde menta #65c8ae.
+   --lado:    fondo del menú lateral y del encabezado del chat (petróleo)
+   --menta:   detalles sobre fondo oscuro (nombre del menú, sección activa, íconos en modo oscuro)
+   --acento:  botones principales y pestaña activa; es un verde más oscuro que la menta para que el texto blanco
+              se lea bien (contraste 5.2:1; la menta con texto blanco solo llega a 2:1)
    --fondo, --panel, --texto, --suave, --borde: modo claro; el bloque «body.oscuro» es el modo oscuro.
-   El logo va en web/logo.png (fondo transparente, unos 400 px de ancho); si no existe, se muestra solo el nombre.
-   VALORES PROVISIONALES: falta recibir los colores oficiales. */
-:root{--fondo:#f3f5f7;--panel:#fff;--texto:#17212b;--suave:#5c6b7a;--borde:#d5dde5;--acento:#0b6b57;--lado:#0f2a33}
-body.oscuro{--fondo:#10161c;--panel:#18212a;--texto:#e6edf3;--suave:#98a6b3;--borde:#2c3a47;--acento:#1f8a73;--lado:#0a151a}
+   El logo va en web/logo.png (fondo transparente, unos 400 px de ancho); si no existe, se muestra solo el nombre. */
+:root{--fondo:#f3f6f6;--panel:#fff;--texto:#14262b;--suave:#566a70;--borde:#d3dfe0;--acento:#1a7a67;--lado:#062e37;--menta:#65c8ae}
+body.oscuro{--fondo:#041e24;--panel:#0b2b33;--texto:#e4efee;--suave:#9bb3b4;--borde:#1d4650;--acento:#1a7a67;--lado:#03181d;--menta:#65c8ae}
+
+/* Detalles de marca */
+.marca{color:#fff;font-weight:800;letter-spacing:.06em;text-transform:uppercase}
+.marca small{color:var(--menta);font-weight:600;letter-spacing:normal;text-transform:none}
+#modulos button.activa{box-shadow:inset 3px 0 0 var(--menta)}
+#acceso h1{color:var(--lado)}
+body.oscuro #acceso h1{color:var(--menta)}
+body.oscuro .bien, body.oscuro .tarea .dibujo{color:var(--menta)}
+body.oscuro .tarea:hover, body.oscuro .dato:hover{border-color:var(--menta)}

@@ -161,32 +161,8 @@ for _t, _titulo, _campos in CATALOGOS:
 def _tramos(con):
     return [(r["id"], f"{r['codigo']} · {r['nombre']}") for r in con.execute("SELECT * FROM tramo ORDER BY codigo")]
 
-# ---------------------------------------------------------------- red de Tren Maya (información pública)
-# Fuentes: comunicados del Gobierno de México y Proyectos México (Banobras), 2025-2026. Los kilómetros, municipios y alcances
-# deben confirmarse con el área de operación antes de usarlos; lo que no se conoce se deja vacío.
-TRAMOS_TM = [
-    ("T1", "Tramo 1 Palenque – Escárcega", "Palenque", "Escárcega", None, None, 1),
-    ("T2", "Tramo 2 Escárcega – Calkiní", "Escárcega", "Calkiní", None, None, 1),
-    ("T3", "Tramo 3 Calkiní – Izamal", "Calkiní", "Izamal", None, None, 1),
-    ("T4", "Tramo 4 Izamal – Cancún", "Izamal", "Cancún", None, None, 1),
-    ("T5", "Tramo 5 Cancún – Tulum", "Cancún", "Tulum", None, None, 0),
-    ("T6", "Tramo 6 Tulum – Chetumal", "Tulum", "Chetumal", None, None, 0),
-    ("T7", "Tramo 7 Chetumal – Escárcega", "Chetumal", "Escárcega", None, None, 1),
-    ("RPP", "Ramal de carga Poxilá – Progreso", "Poxilá", "Progreso", 0, 48.7, 1),
-    ("RPM", "Ramal Poxilá – Mérida (rehabilitado)", "Poxilá", "Mérida", 0, 18.9, 1),
-]
-TERMINALES_TM = [   # código, nombre, tipo, tramo, municipio, estado, especialidad, intercambio
-    ("PAL", "TERMINAL DE CARGA PALENQUE", "terminal_intermodal", "T1", "Palenque", "CS",
-     "Enlace con la Línea FA del Interoceánico hacia Coatzacoalcos", 1),
-    ("POX", "TERMINAL MULTIMODAL POXILÁ", "terminal_intermodal", "T3", "Umán", "YU",
-     "Complejo multimodal de Mérida; origen del ramal a Progreso", 0),
-    ("PRG", "TERMINAL DE CARGA PROGRESO", "terminal_combustibles", "RPP", "Progreso", "YU",
-     "Combustibles y carga portuaria", 0),
-    ("CUN", "TERMINAL DE CARGA CANCÚN", "terminal_intermodal", "T4", "Benito Juárez", "QR",
-     "Distribución a la zona hotelera; almacenamiento de combustibles", 0),
-    ("CTM", "TERMINAL DE CARGA CHETUMAL", "terminal_carga", "T7", "Othón P. Blanco", "QR",
-     "Segunda etapa del servicio de carga", 0),
-]
+# ---------------------------------------------------------------- red de Tren Maya
+from .red_tren_maya import TERMINALES_TM, TRAMOS_TM   # noqa: E402
 
 @accion("catalogos", "tramo__red_tren_maya", "Cargar tramos y terminales de Tren Maya", "maestros",
         nota="Agrega los 7 tramos, los ramales de Poxilá y las 5 terminales de carga anunciadas (Palenque, Poxilá, Progreso, Cancún "

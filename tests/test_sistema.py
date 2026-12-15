@@ -34,7 +34,7 @@ def ident(con, tabla, codigo):
 def datos_guia(con, inicial, numero, **extra):
     return {"inicial": inicial, "numero_carro": numero, "cargado": 1, "remitente_id": ident(con, "cliente", "CEM"),
             "consignatario_id": ident(con, "cliente", "GRA"), "pagador_id": ident(con, "cliente", "CEM"),
-            "origen_id": ident(con, "estacion", "NTE"), "destino_id": ident(con, "estacion", "SUR"), "stcc": "9900001",
+            "origen_id": ident(con, "estacion", "POX"), "destino_id": ident(con, "estacion", "CUN"), "stcc": "9900001",
             "peso_kg": 50000, "ruta": "FDEM-SOCD", **extra}
 
 def mensaje_418(control="000000077", se=None, fecha="20260110", estado="L"):
@@ -154,7 +154,7 @@ def test_417_entrante_completa_guia_y_aplica_regla(con):
     r = ejecutar(con, ADMIN, "edi.recibir", {"mensaje": texto.replace("*FDEM*", "*SOCD*", 1)})
     nueva = uno(con, "SELECT * FROM guia WHERE origen_captura='edi'")
     assert nueva["consignatario_id"] == ident(con, "cliente", "GRA")
-    assert nueva["block_to"] == "SUR"           # regla de EDI entrante para el cemento de demostración
+    assert nueva["block_to"] == "CUN"           # regla de EDI entrante para el cemento de demostración
 
 def test_guia_edi_incompleta_no_queda_vigente_hasta_completarse(con):
     ejecutar(con, ADMIN, "edi.recibir", {"mensaje": mensaje_418()})
@@ -181,7 +181,7 @@ def test_retencion_de_seguridad_solo_la_libera_quien_confirma(con):
 # ------------------------------------------------------------- intermodal, pedidos, demoras, tarifas
 def test_intermodal_sin_documentos_no_sale(con):
     ejecutar(con, ADMIN, "intermodal.entrada", {"inicial": "DEMU", "numero": "900", "clase": "contenedor", "cargado": 1,
-             "estacion_id": ident(con, "estacion", "NTE"), "lugar": "C-1"})
+             "estacion_id": ident(con, "estacion", "POX"), "lugar": "C-1"})
     u = uno(con, "SELECT id FROM unidad WHERE numero='900'")["id"]
     with pytest.raises(ReglaError, match="Falta"):
         ejecutar(con, ADMIN, "intermodal.salida", {"id": u, "transportista": "x"})
@@ -210,8 +210,8 @@ def test_demora_y_cargo_sin_duplicar(con):
     assert uno(con, "SELECT importe FROM cargo_aplicado")["importe"] == 3000     # 5 días - 2 libres
 
 def test_tarifa_no_publica_traslape(con):
-    base = {"scac": "FDEM", "desde": "2026-01-01", "hasta": "2030-12-31", "origen_id": ident(con, "estacion", "NTE"),
-            "destino_id": ident(con, "estacion", "SUR"), "stcc_desde": "9900001", "stcc_hasta": "9900001", "importe": 100, "moneda": "MXN", "unidad": "carro"}
+    base = {"scac": "FDEM", "desde": "2026-01-01", "hasta": "2030-12-31", "origen_id": ident(con, "estacion", "POX"),
+            "destino_id": ident(con, "estacion", "CUN"), "stcc_desde": "9900001", "stcc_hasta": "9900001", "importe": 100, "moneda": "MXN", "unidad": "carro"}
     for ref in ("A", "B"):
         ejecutar(con, ADMIN, "tarifas.nueva", {**base, "referencia": ref})
     ids = [r["id"] for r in con.execute("SELECT id FROM tarifa ORDER BY id")]
@@ -232,7 +232,7 @@ def test_importar_csv_todo_o_nada(con):
 
 def test_no_se_borra_catalogo_en_uso(con):
     with pytest.raises(ReglaError, match="en uso"):
-        ejecutar(con, ADMIN, "catalogos.eliminar_estacion", {"id": ident(con, "estacion", "NTE"), "motivo": "x"})
+        ejecutar(con, ADMIN, "catalogos.eliminar_estacion", {"id": ident(con, "estacion", "POX"), "motivo": "x"})
 
 def test_correccion_de_equipo_queda_registrada(con):
     ejecutar(con, ADMIN, "utilerias.corregir_equipo", {"carro_id": cid(con, "1002"), "inicial": "DEMX", "numero": "1002", "alcance": "historial", "motivo": "captura"})

@@ -76,13 +76,13 @@ def test_una_base_anterior_recibe_las_tablas_sin_perder_datos(tmp_path):
     c = db.conectar(tmp_path / "v.db")
     for t in ("tripulacion", "descanso", "habilitacion", "persona"):
         c.execute(f"DROP TABLE {t}")          # como quedó una base de la versión anterior
-    c.execute("UPDATE estacion SET nombre='MI PATIO' WHERE codigo='NTE'")
+    c.execute("UPDATE estacion SET nombre='MI PATIO' WHERE codigo='POX'")
     c.close()
     for _ in range(2):                        # abrir dos veces no duplica nada
         Aplicacion(tmp_path / "v.db", "Prueba-Segura-1")
     c = db.conectar(tmp_path / "v.db")
     assert c.execute("SELECT COUNT(*) FROM persona").fetchone()[0] == 6
-    assert c.execute("SELECT nombre FROM estacion WHERE codigo='NTE'").fetchone()[0] == "MI PATIO"
+    assert c.execute("SELECT nombre FROM estacion WHERE codigo='POX'").fetchone()[0] == "MI PATIO"
     c.close()
 
 def test_el_asistente_dice_donde_esta_y_que_no_incluye(con):

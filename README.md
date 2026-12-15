@@ -1,7 +1,8 @@
-# FerroGestión (prototipo 2)
+# Tren Maya · Gestión de carga (prototipo; nombre interno: FerroGestión)
 
-Sistema de administración ferroviaria de carga, construido con código propio a partir de los requisitos de los
-documentos de referencia. **Todos los datos de demostración son ficticios.**
+Sistema de administración ferroviaria de carga para la red de Tren Maya, construido con código propio a partir de los
+requisitos de los documentos de referencia. **Es un prototipo para presentación, no un sistema oficial de Tren Maya.
+Todos los datos de demostración son ficticios.**
 
 ## Cómo arrancarlo
 
@@ -144,7 +145,19 @@ agregar las vías de cada terminal en la pestaña «Vías».
   manufactura, logística, gobierno), contacto, teléfono y correo. El CIF se conserva para EDI.
 - **Vías:** nuevos tipos «Descarga de combustibles» y «Patio de contenedores».
 
-Una base de una versión anterior se actualiza sola al abrir el programa, sin perder lo capturado.
+Una base **nueva** ya empieza con esta red: las 5 terminales (Poxilá primero), los 9 tramos, vías de ejemplo en Poxilá,
+Progreso, Cancún, Palenque y Chetumal, y carros ficticios en Poxilá. Las claves FSAC y SPLC de las terminales son
+ficticias. Una base de una versión anterior se actualiza sola al abrir el programa, sin perder lo capturado, y
+conserva sus estaciones; ahí la red se agrega con el botón.
+
+## Colores y logo
+
+- **Colores:** están todos en `web/marca.css` (modo claro y modo oscuro). Hoy tienen valores provisionales; para
+  usar los oficiales de Tren Maya, cambia solo los códigos de ese archivo y vuelve a cargar la página.
+- **Logo:** coloca el archivo como `web/logo.png` (fondo transparente, unos 400 px de ancho) y vuelve a cargar la
+  página. Aparece en la pantalla de entrada y arriba del menú. Si no existe, se muestra solo el nombre. Úsalo solo
+  con autorización de Tren Maya.
+- La pantalla de entrada siempre dice que es un prototipo con datos ficticios.
 
 ## Cargar datos reales
 

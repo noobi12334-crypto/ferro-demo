@@ -1,5 +1,4 @@
-:root{--fondo:#f3f5f7;--panel:#fff;--texto:#17212b;--suave:#5c6b7a;--borde:#d5dde5;--acento:#0b6b57;--lado:#0f2a33}
-body.oscuro{--fondo:#10161c;--panel:#18212a;--texto:#e6edf3;--suave:#98a6b3;--borde:#2c3a47;--acento:#1f8a73;--lado:#0a151a}
+/* Colores: ver marca.css */
 *{box-sizing:border-box}[hidden]{display:none!important}
 html.grande body{zoom:1.18}
 body{margin:0;font:16px/1.5 system-ui,sans-serif;background:var(--fondo);color:var(--texto)}
@@ -84,3 +83,6 @@ h3{font-size:15px;margin:12px 0 4px}.grande-texto{font-size:18px}
 .alerta.alta{border-left-color:#c0392b}.alerta .punto{width:10px;height:10px;border-radius:50%;background:#b97809;flex:none}
 .alerta.alta .punto{background:#c0392b}.alerta span:nth-child(2){flex:1}.alerta .ir{color:var(--suave);font-size:20px}
 .burbuja.ia .sello{display:inline-block;font-size:11px;font-weight:700;letter-spacing:.05em;padding:1px 6px;border-radius:6px;background:var(--acento);color:#fff}
+.logo{display:block;max-width:180px;max-height:64px;object-fit:contain}
+#acceso .logo{margin:0 auto 4px}.marca .logo{max-width:150px;max-height:48px;margin-bottom:6px}
+.prototipo{font-size:12px;color:var(--suave);border:1px dashed var(--borde);border-radius:8px;padding:6px 8px}

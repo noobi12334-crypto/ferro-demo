@@ -125,7 +125,7 @@ function verConsejos() {
 }
 
 const RECORRIDO = [
-  ["👋 ¡Bienvenido!", "Este programa sirve para saber dónde está cada carro y para anotar lo que pasa en el patio. Te lo explico en 4 pasos."],
+  ["👋 ¡Bienvenido!", "Este programa sirve para saber dónde está cada carro en las terminales de carga de Tren Maya y para anotar lo que pasa en cada patio. Te lo explico en 4 pasos."],
   ["🧭 El menú", "A la izquierda (en el teléfono, arriba) están las secciones. En «Inicio» están las tareas más comunes."],
   ["🖱️ Botones y pestañas", "Las pestañas cambian lo que ves. Los botones verdes registran algo nuevo y los botones de cada renglón actúan sobre ese registro. En las ventanas siempre puedes presionar «Cancelar»."],
   ["💬 Si tienes dudas", "«Consejos» explica la pantalla en la que estás. El botón «¿Dudas?» abre el asistente: pregúntale con tus palabras."],
@@ -223,6 +223,11 @@ function preferencias() {
 }
 function conectarAyuda() {
   preferencias();
+  document.querySelectorAll("img.logo").forEach(i => {        // sin web/logo.png se muestra solo el nombre
+    const quitar = () => i.remove();
+    i.addEventListener("error", quitar);
+    if (i.complete && !i.naturalWidth) quitar();
+  });
   $("#consejos-btn").onclick = () => verConsejos();
   $("#letra").onclick = () => { guardado.poner("letra", guardado.leer("letra") === "grande" ? "normal" : "grande"); preferencias(); };
   $("#tema").onclick = () => { guardado.poner("tema", guardado.leer("tema") === "oscuro" ? "claro" : "oscuro"); preferencias(); };

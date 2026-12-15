@@ -168,45 +168,54 @@ def inicializar(con, clave_demo):
         preparar_red(con)
         return False
     con.executescript(ESQUEMA)
+    preparar_red(con)               # la red de Tren Maya forma parte de los datos de inicio
     con.execute("BEGIN")
     for nombre, rol in USUARIOS_DEMO:
         crear_usuario(con, nombre, rol, clave_demo)
     sembrar(con)
-    registrar(con, "sistema", "datos_demo", {"nota": "datos ficticios"})
+    registrar(con, "sistema", "datos_demo", {"nota": "datos ficticios sobre la red de Tren Maya"})
     con.execute("COMMIT")
     preparar_personal(con)
-    preparar_red(con)
-    con.execute("UPDATE estacion SET tipo='terminal_carga' WHERE codigo IN ('NTE','SUR')")
-    con.execute("UPDATE estacion SET tipo='conexion' WHERE intercambio=1")
-    for codigo, sector in (("CEM", "construccion"), ("GRA", "agroindustria"), ("COM", "combustibles"), ("MOR", "comercio")):
-        con.execute("UPDATE cliente SET sector=? WHERE codigo=?", (sector, codigo))
     return True
 
+ORDEN_TERMINALES = ["POX", "PRG", "CUN", "PAL", "CTM"]      # Poxilá primero: es la que abre la vista gráfica
+
 def sembrar(con):
-    for k, v in {"ferrocarril_scac": "FDEM", "ferrocarril_nombre": "Ferrocarril de demostración", "moneda": "MXN"}.items():
+    from .red_tren_maya import DEMO_TERMINAL, TERMINALES_TM, TRAMOS_TM
+    for k, v in {"ferrocarril_scac": "FDEM", "ferrocarril_nombre": "Gestión de carga · prototipo", "moneda": "MXN"}.items():
         insertar(con, "parametro", {"clave": k, "valor": v})
+    tramo = {}
+    for codigo, nombre, origen, destino, km0, km1, carga in TRAMOS_TM:
+        tramo[codigo] = insertar(con, "tramo", {"codigo": codigo, "nombre": nombre, "origen": origen, "destino": destino,
+                                                "km_inicio": km0, "km_fin": km1, "carga": carga})
     est = {}
-    for cod, nom, edo, fsac, splc, cp, ic in [("NTE", "PATIO DEMO NORTE", "YU", "10001", "900001", "97000", 0),
-                                             ("SUR", "TERMINAL DEMO SUR", "QR", "10002", "900002", "77500", 0),
-                                             ("ENL", "ENLACE DEMO", "CA", "10003", "900003", "24000", 1)]:
-        est[cod] = insertar(con, "estacion", {"codigo": cod, "nombre": nom, "estado": edo, "fsac": fsac, "splc": splc, "cp": cp, "intercambio": ic})
+    datos = {t[0]: t for t in TERMINALES_TM}
+    for cod in ORDEN_TERMINALES:
+        _, nom, tipo, tr, municipio, edo, especialidad, ic = datos[cod]
+        cp, fsac, splc = DEMO_TERMINAL[cod]
+        est[cod] = insertar(con, "estacion", {"codigo": cod, "nombre": nom, "tipo": tipo, "tramo_id": tramo[tr], "municipio": municipio,
+                                              "estado": edo, "pais": "MX", "especialidad": especialidad, "fsac": fsac, "splc": splc,
+                                              "cp": cp, "intercambio": ic, "activa": 1})
     cli = {}
-    for cod, nom, cif, cd, edo, cred in [("CEM", "CEMENTOS DEMO", "0000000000001", "MERIDA", "YU", 0),
-                                         ("GRA", "GRANOS DEMO", "0000000000002", "CANCUN", "QR", 0),
-                                         ("COM", "COMBUSTIBLES DEMO", "0000000000003", "CAMPECHE", "CA", 0),
-                                         ("MOR", "COMERCIAL DEMO CON ADEUDO", "0000000000004", "MERIDA", "YU", 1)]:
-        cli[cod] = insertar(con, "cliente", {"codigo": cod, "nombre": nom, "cif": cif, "direccion": "CALLE DEMO 1",
-                                             "ciudad": cd, "estado": edo, "cp": "97000", "credito_detenido": cred})
+    for cod, nom, cif, cd, edo, cp, sector, cred in [
+            ("CEM", "CEMENTOS DEMO", "0000000000001", "MERIDA", "YU", "97000", "construccion", 0),
+            ("GRA", "GRANOS DEMO", "0000000000002", "CANCUN", "QR", "77500", "agroindustria", 0),
+            ("COM", "COMBUSTIBLES DEMO", "0000000000003", "PROGRESO", "YU", "97320", "combustibles", 0),
+            ("MOR", "COMERCIAL DEMO CON ADEUDO", "0000000000004", "MERIDA", "YU", "97000", "comercio", 1)]:
+        cli[cod] = insertar(con, "cliente", {"codigo": cod, "nombre": nom, "cif": cif, "direccion": "CALLE DEMO 1", "ciudad": cd,
+                                             "estado": edo, "cp": cp, "sector": sector, "credito_detenido": cred})
     insertar(con, "sinonimo", {"texto": "CEMENTOS DEMO SA", "cliente_id": cli["CEM"]})
     vias = {}
-    for e, cod, nom, tipo, largo, c in [("NTE", "R1", "Recepción 1", "recepcion", 220, None), ("NTE", "R2", "Recepción 2", "recepcion", 220, None),
-            ("NTE", "C1", "Clasificación 1", "clasificacion", 180, None), ("NTE", "C2", "Clasificación 2", "clasificacion", 180, None),
-            ("NTE", "CD", "Carga Cementos Demo", "cliente", 120, "CEM"), ("NTE", "T1", "Taller", "taller", 80, None),
-            ("NTE", "RMP", "Rampa intermodal", "rampa", 150, None), ("SUR", "P1", "Recepción Sur", "recepcion", 250, None),
-            ("SUR", "IND", "Espuela Granos Demo", "cliente", 120, "GRA"), ("ENL", "IC", "Vía de intercambio", "intercambio", 400, None)]:
+    for e, cod, nom, tipo, largo, c in [("POX", "R1", "Recepción 1", "recepcion", 220, None), ("POX", "R2", "Recepción 2", "recepcion", 220, None),
+            ("POX", "C1", "Clasificación 1", "clasificacion", 180, None), ("POX", "C2", "Clasificación 2", "clasificacion", 180, None),
+            ("POX", "CD", "Carga Cementos Demo", "cliente", 120, "CEM"), ("POX", "T1", "Taller", "taller", 80, None),
+            ("POX", "RMP", "Rampa intermodal", "rampa", 150, None), ("CUN", "P1", "Recepción Cancún", "recepcion", 250, None),
+            ("CUN", "IND", "Espuela Granos Demo", "cliente", 120, "GRA"), ("PAL", "IC", "Intercambio con Línea FA", "intercambio", 400, None),
+            ("PRG", "PR1", "Recepción Progreso", "recepcion", 300, None), ("PRG", "CMB", "Descarga de combustibles", "combustible", 240, None),
+            ("CTM", "CH1", "Recepción Chetumal", "recepcion", 250, None)]:
         vias[cod] = insertar(con, "via", {"estacion_id": est[e], "codigo": cod, "nombre": nom, "tipo": tipo,
                                           "longitud_m": largo, "cliente_id": cli.get(c)})
-    for s, n, socio in [("FDEM", "Ferrocarril de demostración", 0), ("SOCD", "Ferrocarril socio de demostración", 1)]:
+    for s, n, socio in [("FDEM", "Tren Maya · carga (prototipo)", 0), ("SOCD", "Ferrocarril socio de demostración", 1)]:
         insertar(con, "ferrocarril", {"scac": s, "nombre": n, "socio_edi": socio})
     for stcc, d, p in [("9900001", "CEMENTO (DEMO)", 0), ("9900002", "GRANO (DEMO)", 0), ("4900001", "COMBUSTIBLE (DEMO)", 1),
                        ("9900003", "MERCANCIA GENERAL (DEMO)", 0)]:
@@ -239,19 +248,19 @@ def sembrar(con):
                     "destino_id": vias[cod], "estado": "confirmado", "cliente_id": cli["CEM"], "fecha_evento": puesto,
                     "creado_por": "sistema", "creado_en": puesto, "confirmado_por": "sistema", "confirmado_en": puesto})
             if cargado:
-                destino = est["SUR"]
+                destino = est["CUN"]
                 insertar(con, "guia", {"numero": str(100001 + n), "fecha": llegada[:10], "estado": "activa", "origen_captura": "manual",
                     "inicial": "DEMO", "numero_carro": str(1001 + n), "cargado": 1, "remitente_id": cli["CEM"], "consignatario_id": cli["GRA"],
-                    "pagador_id": cli["CEM"], "origen_id": est["NTE"], "destino_id": destino, "stcc": stcc_de[tipo], "peso_kg": 60000,
+                    "pagador_id": cli["CEM"], "origen_id": est["POX"], "destino_id": destino, "stcc": stcc_de[tipo], "peso_kg": 60000,
                     "unidades": 1, "pago": "PP", "ruta": "FDEM", "creado_en": llegada})
             n += 1
     for u, ini, num, clase, lugar, car in [(1, "DEMU", "200001", "contenedor", "A-01", 1), (2, "DEMU", "200002", "contenedor", "A-02", 1),
                                         (3, "DEMT", "300001", "remolque", "B-01", 0)]:
         insertar(con, "unidad", {"inicial": ini, "numero": num, "clase": clase, "cargado": car, "estado": "en_tierra",
-            "estacion_id": est["NTE"], "lugar": lugar, "remitente": "CEMENTOS DEMO", "consignatario": "GRANOS DEMO",
+            "estacion_id": est["POX"], "lugar": lugar, "remitente": "CEMENTOS DEMO", "consignatario": "GRANOS DEMO",
             "origen": "MERIDA YU", "destino": "CANCUN QR", "stcc": "9900003", "ruta": "FDEM", "plan": "COFC" if clase == "contenedor" else "TOFC"})
     for tabla, orden, desc, crit, apl in [
-        ("edi_entrante", 10, "Cemento de demostración: entregar en SUR", '{"stcc_prefijo":"9900001"}', '{"block_to":"SUR","switch_to":"R2"}'),
+        ("edi_entrante", 10, "Cemento de demostración: entregar en CUN", '{"stcc_prefijo":"9900001"}', '{"block_to":"CUN","switch_to":"R2"}'),
         ("intercambio", 10, "Material peligroso: retener a revisión", '{"stcc_prefijo":"49"}', '{"retencion":"peligroso"}'),
         ("movimiento", 10, "Entrada a taller: marcar inspección", '{"tipo_via":"taller"}', '{"inspeccion":1}')]:
         insertar(con, "regla", {"tabla": tabla, "orden": orden, "descripcion": desc, "criterios": crit, "aplicar": apl})

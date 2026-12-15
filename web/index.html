@@ -1,12 +1,13 @@
 <!DOCTYPE html>
 <html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>FerroGestión</title>
-<link rel="manifest" href="manifest.json"><link rel="icon" href="icono-192.png"><meta name="theme-color" content="#0f2a33"><link rel="stylesheet" href="estilos.css"></head>
+<title>Tren Maya · Gestión de carga (prototipo)</title>
+<link rel="manifest" href="manifest.json"><link rel="icon" href="icono-192.png"><meta name="theme-color" content="#0f2a33"><link rel="stylesheet" href="estilos.css"><link rel="stylesheet" href="marca.css"></head>
 <body>
 <form id="acceso" class="tarjeta">
-  <h1>FerroGestión</h1>
-  <p>Para saber dónde está cada carro y anotar lo que pasa en el patio.</p>
-  <p class="nota">Prototipo con datos ficticios</p>
+  <img class="logo" src="logo.png" alt="">
+  <h1>Tren Maya · Gestión de carga</h1>
+  <p>Dónde está cada carro en las terminales de Poxilá, Progreso, Cancún, Palenque y Chetumal, y lo que pasa en cada patio.</p>
+  <p class="prototipo">Prototipo para presentación con datos ficticios. No es un sistema oficial de Tren Maya.</p>
   <label>Usuario <input name="usuario" autocomplete="username" autocapitalize="none" required></label>
   <label>Contraseña <input name="clave" type="password" autocomplete="current-password" required></label>
   <label class="opcion"><input type="checkbox" id="ver-clave"> Mostrar contraseña</label>
@@ -19,7 +20,7 @@
     <li>Si la olvidaste, pide al administrador que te ponga otra.</li></ul></details>
 </form>
 <div id="app" hidden>
-  <aside id="menu"><div class="marca">FerroGestión<small id="ferro"></small></div><nav id="modulos"></nav></aside>
+  <aside id="menu"><div class="marca"><img class="logo" src="logo.png" alt="">Tren Maya<small id="ferro"></small></div><nav id="modulos"></nav></aside>
   <div id="principal">
     <header><h1 id="titulo"></h1><span class="hueco"></span><span id="quien"></span>
       <button id="consejos-btn">💡 Consejos</button><button id="letra" title="Cambiar el tamaño de la letra">A+ Letra</button>

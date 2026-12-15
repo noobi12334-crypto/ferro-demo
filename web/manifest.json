@@ -1,6 +1,6 @@
 {
-  "name": "FerroGestión",
-  "short_name": "FerroGestión",
+  "name": "Tren Maya · Gestión de carga (prototipo)",
+  "short_name": "Tren Maya carga",
   "lang": "es",
   "start_url": "/",
   "display": "standalone",

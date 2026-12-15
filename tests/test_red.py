@@ -21,21 +21,32 @@ def con(tmp_path):
 def uno(con, sql, *a):
     return con.execute(sql, a).fetchone()
 
-def test_cargar_red_tren_maya_y_no_duplicar(con):
-    r = ejecutar(con, ADMIN, "catalogos.tramo__red_tren_maya", {})
-    assert "14 registros" in r["mensaje"]
+def test_datos_de_inicio_son_la_red_de_tren_maya(con):
+    assert uno(con, "SELECT COUNT(*) n FROM tramo")["n"] == 9
+    assert [r["codigo"] for r in con.execute("SELECT codigo FROM estacion ORDER BY id")] == ["POX", "PRG", "CUN", "PAL", "CTM"]
     pox = uno(con, "SELECT e.*, t.codigo tramo FROM estacion e JOIN tramo t ON t.id=e.tramo_id WHERE e.codigo='POX'")
     assert pox["tipo"] == "terminal_intermodal" and pox["tramo"] == "T3" and pox["municipio"] == "Umán"
     assert uno(con, "SELECT intercambio FROM estacion WHERE codigo='PAL'")["intercambio"] == 1
     assert uno(con, "SELECT km_fin FROM tramo WHERE codigo='RPP'")["km_fin"] == 48.7
-    r = ejecutar(con, ADMIN, "catalogos.tramo__red_tren_maya", {})          # la segunda vez no agrega ni pisa nada
+    assert uno(con, "SELECT COUNT(*) n FROM via v JOIN estacion e ON e.id=v.estacion_id WHERE e.codigo='PRG' AND v.tipo='combustible'")["n"] == 1
+    assert "prototipo" in uno(con, "SELECT valor FROM parametro WHERE clave='ferrocarril_nombre'")["valor"]
+
+def test_cargar_red_no_duplica_ni_pisa(con):
+    con.execute("UPDATE estacion SET nombre='MI TERMINAL CANCUN', tipo='patio' WHERE codigo='CUN'")
+    r = ejecutar(con, ADMIN, "catalogos.tramo__red_tren_maya", {})
     assert "0 registros" in r["mensaje"] and "PRG" in r["mensaje"]
     assert uno(con, "SELECT COUNT(*) n FROM tramo")["n"] == 9
-
-def test_red_tren_maya_respeta_lo_capturado(con):
-    ejecutar(con, ADMIN, "catalogos.nuevo_estacion", {"codigo": "CUN", "nombre": "MI TERMINAL CANCUN", "tipo": "patio"})
-    ejecutar(con, ADMIN, "catalogos.tramo__red_tren_maya", {})
     assert uno(con, "SELECT nombre, tipo FROM estacion WHERE codigo='CUN'")[:] == ("MI TERMINAL CANCUN", "patio")
+
+def test_cargar_red_en_una_base_sin_ella(tmp_path):
+    """Una base con otras estaciones recibe los tramos y las 5 terminales."""
+    c = db.conectar(tmp_path / "otra.db")
+    c.executescript(db.ESQUEMA)
+    db.crear_usuario(c, "admin", "admin", "x")
+    c.execute("INSERT INTO estacion(codigo,nombre,intercambio) VALUES('ENL','ENLACE VIEJO',1)")
+    db.inicializar(c, "x")
+    assert "14 registros" in ejecutar(c, ADMIN, "catalogos.tramo__red_tren_maya", {})["mensaje"]
+    c.close()
 
 def test_solo_admin_carga_la_red(con):
     with pytest.raises(ReglaError) as e:
@@ -92,11 +103,9 @@ def test_base_anterior_se_actualiza_sin_perder_datos(tmp_path):
 def test_base_sin_red_marca_sus_intercambios(tmp_path):
     """Simula una base de antes de esta versión: sin tramos ni columnas nuevas."""
     c = db.conectar(tmp_path / "vieja.db")
-    db.inicializar(c, "x")
-    for tabla, columnas in db.COLUMNAS_RED.items():
-        for nombre, _ in columnas:
-            c.execute(f"ALTER TABLE {tabla} DROP COLUMN {nombre}")
-    c.execute("DROP TABLE tramo")
+    c.executescript(db.ESQUEMA)
+    db.crear_usuario(c, "admin", "admin", "x")
+    c.execute("INSERT INTO estacion(codigo,nombre,intercambio) VALUES('ENL','ENLACE',1), ('NTE','NORTE',0)")
     db.inicializar(c, "x")
     assert uno(c, "SELECT tipo FROM estacion WHERE codigo='ENL'")["tipo"] == "conexion"
     assert uno(c, "SELECT tipo FROM estacion WHERE codigo='NTE'")["tipo"] == "estacion"

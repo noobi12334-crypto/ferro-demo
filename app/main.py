@@ -14,6 +14,7 @@ from .nucleo import ReglaError, ACCIONES, VISTAS, FUENTES, MODULOS, puede, exigi
 WEB = Path(__file__).resolve().parent.parent / "web"
 ESTATICOS = {"/": ("index.html", "text/html"), "/index.html": ("index.html", "text/html"),
              "/app.js": ("app.js", "text/javascript"), "/ayuda.js": ("ayuda.js", "text/javascript"), "/estilos.css": ("estilos.css", "text/css"),
+             "/marca.css": ("marca.css", "text/css"), "/logo.png": ("logo.png", "image/png"),
              "/manifest.json": ("manifest.json", "application/manifest+json"),
              "/icono-192.png": ("icono-192.png", "image/png"), "/icono-512.png": ("icono-512.png", "image/png")}
 MAXIMO = 1_500_000
@@ -161,6 +162,8 @@ class Aplicacion:
         ruta = unquote(partes.path)
         if metodo == "GET" and ruta in ESTATICOS:
             archivo, tipo = ESTATICOS[ruta]
+            if not (WEB / archivo).is_file():          # el logo es opcional
+                return Respuesta({"error": "No existe."}, 404)
             if not tipo.startswith("image/"):
                 tipo += "; charset=utf-8"
             return Respuesta((WEB / archivo).read_bytes(), tipo=tipo)

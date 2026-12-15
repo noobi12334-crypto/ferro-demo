@@ -159,6 +159,20 @@ conserva sus estaciones; ahí la red se agrega con el botón.
   con autorización de Tren Maya.
 - La pantalla de entrada siempre dice que es un prototipo con datos ficticios.
 
+## Menú por números
+
+Arriba del menú de la izquierda hay tres atajos:
+
+- **Opción:** escribe «submenú.opción» y presiona Enter. Por ejemplo, `1.6` es Inventario en línea, `1.7` es Historial
+  de un carro y `4.1` es Inspeccionar un carro.
+- **Buscar carro:** escribe la inicial y el número y abre su historial.
+- **☰ Menú por números:** abre un panel con todas las opciones agrupadas por sección (Operaciones, Informes/consultas,
+  Facturación, Configuración, Otro). Incluye un «Historial del menú» con las últimas 8 opciones usadas.
+
+Cada puesto ve solo las opciones a las que tiene acceso. Los submenús son: 1 Operaciones ferroviarias,
+2 Intermodales, 3 Gestión de trenes, 4 Mantenimiento de carros, 5 Mensajes EDI, 6 Tripulaciones, 7 Informes,
+8 Documentos y cobros, 9 Catálogos y usuarios, 10 Utilerías. La lista está en `web/opciones.js`.
+
 ## Inspección desde el teléfono
 
 **Patio → Inspeccionar un carro** (también desde la vista gráfica: toca el carro → «Inspeccionar») abre una lista de

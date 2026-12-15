@@ -305,7 +305,7 @@ async function arrancar() {
   $("#acceso").hidden = true; $("#app").hidden = false;
   reiniciarChat();
   $("#quien").textContent = `${menu.usuario} · ${menu.rol}`; $("#ferro").textContent = menu.ferrocarril;
-  pintarMenu();
+  pintarMenu(); pintarOpciones();
   modulo = menu.modulos[0]; vista = null; filtros = {};
   await pintar();
   primeraVez();

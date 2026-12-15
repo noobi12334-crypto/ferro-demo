@@ -13,7 +13,7 @@ from .nucleo import ReglaError, ACCIONES, VISTAS, FUENTES, MODULOS, puede, exigi
 
 WEB = Path(__file__).resolve().parent.parent / "web"
 ESTATICOS = {"/": ("index.html", "text/html"), "/index.html": ("index.html", "text/html"),
-             "/app.js": ("app.js", "text/javascript"), "/ayuda.js": ("ayuda.js", "text/javascript"), "/opciones.js": ("opciones.js", "text/javascript"), "/estilos.css": ("estilos.css", "text/css"),
+             "/app.js": ("app.js", "text/javascript"), "/ayuda.js": ("ayuda.js", "text/javascript"), "/opciones.js": ("opciones.js", "text/javascript"), "/arrastre.js": ("arrastre.js", "text/javascript"), "/estilos.css": ("estilos.css", "text/css"),
              "/marca.css": ("marca.css", "text/css"), "/logo.png": ("logo.png", "image/png"),
              "/manifest.json": ("manifest.json", "application/manifest+json"),
              "/icono-192.png": ("icono-192.png", "image/png"), "/icono-512.png": ("icono-512.png", "image/png")}

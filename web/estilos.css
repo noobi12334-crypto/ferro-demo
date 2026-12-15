@@ -131,3 +131,20 @@ h3{font-size:15px;margin:12px 0 4px}.grande-texto{font-size:18px}
 #opciones .op-item:hover,#opciones .op-item:focus-visible{background:var(--fondo)}#opciones .op-item b{text-align:right;color:var(--acento)}
 #opciones .op-item small{color:var(--suave);font-size:11px}
 @media(max-width:800px){#rapida{display:none}#opciones .op-cuerpo{grid-template-columns:1fr}#opciones .op-lado{border-right:0;border-bottom:1px solid var(--borde);max-height:35vh}}
+.fantasma{position:fixed;z-index:1000;pointer-events:none;display:flex;align-items:center;gap:6px;padding:6px 10px;border-radius:8px;background:var(--panel);color:var(--texto);border:2px solid var(--acento);box-shadow:0 6px 18px rgba(0,0,0,.25);font-weight:600}
+body.arrastrando,body.arrastrando *{cursor:grabbing!important;user-select:none}
+.levantado{opacity:.35}.via.destino,.armador-tren.destino,.armador-origen.destino{outline:3px dashed var(--acento);outline-offset:2px}
+.carro{touch-action:none}
+.armador{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+.armador h3{margin:0 0 6px}.armador-via{margin-top:10px}.armador-via .cab button{padding:3px 10px;font-size:13px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px;align-items:stretch}
+.chip-carro{display:flex;gap:8px;align-items:center;text-align:left;padding:6px 10px 6px 8px;border:1.5px solid var(--borde);border-radius:10px;background:var(--panel);color:var(--texto);cursor:grab;min-height:44px;position:relative}
+.chip-carro:hover:not(:disabled){border-color:var(--acento)}.chip-carro.destino{border-color:var(--acento);box-shadow:-4px 0 0 var(--acento)}
+.chip-carro.bloqueado{opacity:.6;cursor:not-allowed;background:var(--fondo)}
+.chip-txt{display:grid;line-height:1.2}.chip-txt small{color:var(--suave);font-size:11px}.chip-txt .chip-motivo{color:#b3362b}.chip-txt .chip-peligro{color:#b97809;font-weight:600}
+.chip-carro .sec{position:absolute;top:-8px;left:-6px;background:var(--acento);color:#fff;border-radius:10px;padding:0 6px;font-size:11px;font-weight:700}
+.icono-carro circle,.icono-loco circle{fill:var(--texto)}.icono-carro .carro rect{stroke-width:0}
+.icono-loco path{fill:var(--acento)}.icono-loco .ventana{fill:#fff}
+.consist{padding:10px;border:1.5px dashed var(--borde);border-radius:10px;min-height:70px}
+.loco{display:grid;justify-items:center;align-content:center;padding:0 6px}.loco small{color:var(--suave);font-size:11px}
+.vacio-tren{align-self:center;margin:0}.armador-resumen{font-weight:600;margin:10px 0 6px}

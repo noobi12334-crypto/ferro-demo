@@ -136,12 +136,15 @@ async function pintar() {
     franjaDeAyuda();
     return pintarInicio(turno).catch(e => avisar(e.message, true));
   }
-  const pestanas = (modulo.id === "patio" ? [{ id: "grafico", titulo: "Vista gráfica", filtros: [], fila: [], nota: "Vista de planeación. No sustituye señalización, enclavamientos ni autorizaciones de maniobra." }] : []).concat(modulo.vistas);
+  const especiales = modulo.id === "patio" ? [{ id: "grafico", titulo: "Vista gráfica", filtros: [], fila: [], nota: "Vista de planeación. No sustituye señalización, enclavamientos ni autorizaciones de maniobra. Arrastra un carro a otra vía para moverlo." }]
+    : modulo.id === "trenes" && modulo.acciones.some(a => a.id === "trenes.armar") ? [{ id: "armar", titulo: "Armar tren", filtros: [], fila: [], nota: "Arma el consist arrastrando los carros en el orden en que irán, del frente a la cola." }] : [];
+  const pestanas = especiales.concat(modulo.vistas);
   vista = pestanas.find(p => vista && p.id === vista.id) || pestanas[0] || null;
   $("#pestanas").replaceChildren(...pestanas.map(p => h("button", { role: "tab", class: vista && p.id === vista.id ? "activa" : "",
     onclick: () => { vista = p; filtros = {}; pintar(); } }, p.titulo)));
   const nombre = vista && vista.id.split(".")[1];
   const propias = modulo.acciones.filter(a => {
+    if (["trenes.armar", "patio.mover_ahora"].includes(a.id)) return false;      // se usan arrastrando, no con formulario
     if (modulo.id !== "catalogos") return a.id !== "seguridad.mi_clave";
     // en catálogos, cada pestaña muestra su alta, su importación y sus acciones extra («<pestaña>__<acción>»)
     return nombre && (["nuevo_" + nombre, "importar_" + nombre].includes(a.vista) || a.vista.startsWith(nombre + "__"));
@@ -153,6 +156,7 @@ async function pintar() {
   if (!vista) return;
   try {
     if (vista.id === "grafico") return await pintarPatio(turno);
+    if (vista.id === "armar") return await pintarArmador(turno);
     const d = await api(`vista/${vista.id}?${consulta()}`);
     if (turno !== pintado) return;
     const buscar = h("input", { type: "search", placeholder: "Buscar en la tabla ( / )", id: "buscar", "aria-label": "Buscar en la tabla" });
@@ -254,9 +258,12 @@ async function pintarPatio(turno) {
         h("rect", { x: x + 2, y: 4, width: w - 4, height: 30, rx: 4 }),
         h("text", { x: x + w / 2, y: 23, "text-anchor": "middle" }, c.numero + (c.inspeccion_pendiente || c.restriccion ? " !" : "")),
         h("title", {}, nombre));
+      if (puedeHacer("patio.simular") || puedeHacer("patio.programar"))
+        arrastrable(g, { etiqueta: () => [iconoCarro(estadoCarro(c)), " " + nombre], destino: ".via[data-via]",
+          soltar: t => { const dv = d.vias.find(x => String(x.id) === t.dataset.via); if (dv && dv.id !== v.id) preguntarMovimiento(c, v, dv); } });
       x += w; return g;
     });
-    return h("div", { class: "tarjeta via" },
+    return h("div", { class: "tarjeta via", "data-via": v.id },
       h("div", { class: "cab" }, h("strong", {}, `${v.codigo} · ${v.nombre}`), h("span", { class: "nota" }, `${v.ocupado_m} de ${v.longitud_m} m · libres ${v.disponible_m} m`)),
       h("div", { class: "riel" }, h("svg", { width: v.longitud_m * E, height: 42 },
         h("line", { x1: 0, y1: 37, x2: v.longitud_m * E, y2: 37, stroke: "currentColor", "stroke-width": 2 }), figuras)));

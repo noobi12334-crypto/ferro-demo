@@ -10,7 +10,8 @@ const MENU_NUM = [
       ["Seguimiento", [[6, "Inventario en línea", OV("patio.inventario")], [7, "Historial de un carro", OV("patio.historial")],
         [8, "Carros por estación y vía", OV("reportes.vias")], [9, "Carros por tipo", OV("reportes.tipos")],
         [10, "Permanencia y horas sin movimiento", OV("reportes.permanencia")], [11, "Dar de alta un carro", OA("patio.alta_carro")]]],
-      ["Trenes", [[19, "Trenes y consists", OV("trenes.trenes")], [20, "Composición", OV("trenes.composicion")], [21, "Formar tren de salida", OA("trenes.formar")]]],
+      ["Trenes", [[18, "Armar tren arrastrando carros", OV("trenes.armar")], [19, "Trenes y consists", OV("trenes.trenes")], [20, "Composición", OV("trenes.composicion")],
+        [21, "Formar tren de salida (vía completa)", OA("trenes.formar")]]],
       ["Intercambios", [[22, "Resumen de intercambios", OV("reportes.intercambios")], [23, "Tiempo entre recibo y entrega", OV("reportes.puente")]]],
       ["General", [[24, "Mapa y tablero de la red", OV("red.mapa")]]],
       ["Clientes", [[30, "Pedidos de carros", OV("pedidos.pedidos")], [31, "Nuevo pedido", OA("pedidos.nuevo")], [32, "Asignar un carro a un pedido", OA("pedidos.asignar")]]]]],
@@ -18,7 +19,8 @@ const MENU_NUM = [
       ["Unidades", [[1, "Inventario en tierra", OV("intermodal.tierra")], [2, "Todas las unidades", OV("intermodal.todas")], [3, "Entrada por puerta", OA("intermodal.entrada")]]],
       ["Seguimiento", [[4, "Falta documentación", OV("intermodal.sin_documentos")], [5, "Historial de unidades", OV("intermodal.eventos")]]]]],
     [3, "Gestión de trenes", [
-      ["Trenes", [[1, "Trenes y consists", OV("trenes.trenes")], [2, "Composición", OV("trenes.composicion")], [3, "Formar tren de salida", OA("trenes.formar")]]],
+      ["Trenes", [[1, "Trenes y consists", OV("trenes.trenes")], [2, "Composición", OV("trenes.composicion")], [3, "Formar tren de salida (vía completa)", OA("trenes.formar")],
+        [8, "Armar tren arrastrando carros", OV("trenes.armar")]]],
       ["Seguridad del tren", [[4, "Hoja de emergencia", OV("trenes.emergencia")], [5, "Materiales peligrosos en línea", OV("reportes.peligrosos")]]],
       ["Historial / informes", [[6, "Informe matutino", OV("reportes.matutino")], [7, "Toneladas-kilómetro", OV("reportes.toneladas_km")]]]]],
     [4, "Mantenimiento de carros", [
@@ -70,6 +72,7 @@ function opcionPermitida(d) {
   const m = menu?.modulos.find(x => x.id === mod);
   if (!m) return false;
   if (d.a) return m.acciones.some(x => x.id === d.a);
+  if (d.v === "trenes.armar") return m.acciones.some(x => x.id === "trenes.armar");
   return id === "grafico" || m.vistas.some(x => x.id === d.v);
 }
 function submenus() { return MENU_NUM.flatMap(([, subs]) => subs); }
@@ -89,7 +92,7 @@ async function irOpcion(sub, it) {
   localStorage.setItem(HIST_MENU, JSON.stringify(hist));
   $("#opciones")?.close();
   const mod = (d.v || d.a).split(".")[0];
-  await irA(d.a ? { modulo: mod, accion: d.a } : { modulo: mod, vista: d.v === "patio.grafico" ? "grafico" : d.v });
+  await irA(d.a ? { modulo: mod, accion: d.a } : { modulo: mod, vista: { "patio.grafico": "grafico", "trenes.armar": "armar" }[d.v] || d.v });
 }
 
 function pintarOpciones() {

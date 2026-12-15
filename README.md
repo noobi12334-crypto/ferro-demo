@@ -159,6 +159,22 @@ conserva sus estaciones; ahí la red se agrega con el botón.
   con autorización de Tren Maya.
 - La pantalla de entrada siempre dice que es un prototipo con datos ficticios.
 
+## Arrastrar carros y armar trenes
+
+- **Patio → Vista gráfica:** arrastra un carro (con el ratón o con el dedo) a otra vía. Al soltarlo se elige:
+  - **Simular:** solo revisa si cabe.
+  - **Programar:** queda pendiente de confirmar.
+  - **Ya se movió: confirmar:** registra el movimiento confirmado y el inventario cambia en ese momento. Solo aparece
+    para quien tiene permiso de confirmar.
+- **Trenes e intercambio → Armar tren** (opción `1.18`): los carros de la estación aparecen como iconos por vía.
+  - Se arrastran al consist en el orden en que irán, del frente a la cola, o se tocan para agregarlos al final.
+  - Dentro del consist se reordenan arrastrando.
+  - Los que no pueden salir (mal orden, retención que impide salida o ya en otro tren) se ven con ⛔ y no se pueden
+    agregar.
+  - Al formar, el servidor revisa todo de nuevo: misma estación, sin bloqueos y la separación de materiales
+    peligrosos. Luego se abre la composición del tren.
+- «Formar tren de salida desde una vía» sigue disponible para tomar una vía completa.
+
 ## Menú por números
 
 Arriba del menú de la izquierda hay tres atajos:

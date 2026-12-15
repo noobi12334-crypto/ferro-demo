@@ -101,6 +101,9 @@ def patio_grafico(con, estacion=None):
         v["carros"] = filas(con, "SELECT * FROM carro WHERE via_id=? AND en_linea=1 ORDER BY posicion", v["id"])
         for c in v["carros"]:
             c["retenido"] = [r["nombre"] or r["tipo"] for r in retenciones_activas(con, c["id"])]
+            c["no_sale"] = motivos_fuera(con, c)
+            g = guia_activa(con, c)
+            c["peligro"] = peligrosos.etiqueta(peligrosos.peligro_de(con, g["stcc"])) if g and c["cargado"] else ""
         v["ocupado_m"] = round(sum(c["longitud_m"] for c in v["carros"]), 1)
         v["disponible_m"] = round(v["longitud_m"] - v["ocupado_m"], 1)
     return {"estaciones": est, "estacion": estacion, "vias": vias}
@@ -170,6 +173,14 @@ def simular(con, u, d):
 @accion("patio", "programar", "Programar movimiento", "mover", CAMPOS_MOVER)
 def programar(con, u, d):
     return _mover(con, u, d, "programado")
+
+@accion("patio", "mover_ahora", "Mover y confirmar ahora", "confirmar", CAMPOS_MOVER,
+        "Registra el movimiento ya hecho en campo: el inventario cambia en este momento.")
+def mover_ahora(con, u, d):
+    _mover(con, u, d, "programado")
+    mid = con.execute("SELECT id FROM movimiento WHERE carro_id=? AND estado='programado' ORDER BY id DESC", (d["carro_id"],)).fetchone()["id"]
+    r = confirmar(con, u, {"id": mid, "fecha": None})
+    return {"mensaje": f"Movimiento #{mid} registrado y confirmado: el carro ya está en la nueva vía." + r["mensaje"].removeprefix("Movimiento confirmado.")}
 
 ID = [C("id", "Registro", "entero", True, valor="oculto")]
 
@@ -359,26 +370,67 @@ def formar(con, u, d):
     carros = filas(con, "SELECT * FROM carro WHERE via_id=? AND en_linea=1 ORDER BY posicion", via["id"])
     buenos, fuera = [], []
     for c in carros:
-        motivos = [r["nombre"] or r["tipo"] for r in retenciones_activas(con, c["id"], True)]
-        if c["mal_orden"] and "Mal orden" not in motivos:
-            motivos.append("Mal orden")
-        en_otro = con.execute("""SELECT 1 FROM tren_carro x JOIN tren t ON t.id=x.tren_id WHERE t.estado='en_formación'
-            AND x.inicial=? AND x.numero=?""", (c["inicial"], c["numero"])).fetchone()
-        if en_otro:
-            motivos.append("ya está en otro tren")
+        motivos = motivos_fuera(con, c)
         (fuera.append(f"{c['inicial']} {c['numero']} ({', '.join(motivos)})") if motivos else buenos.append(c))
     if not buenos:
         raise ReglaError("Ningún carro de esa vía puede salir. " + "; ".join(fuera))
+    tid, revision = crear_tren(con, d, via["estacion_id"], buenos)
+    return {"mensaje": f"Tren #{tid} formado con {len(buenos)} carros." + (" Fuera: " + "; ".join(fuera) if fuera else "") + revision}
+
+def guia_activa(con, c):
+    return con.execute("""SELECT g.*, cl.nombre cons FROM guia g LEFT JOIN cliente cl ON cl.id=g.consignatario_id
+        WHERE inicial=? AND numero_carro=? AND g.estado IN ('activa','emitida') ORDER BY g.id DESC""", (c["inicial"], c["numero"])).fetchone()
+
+def motivos_fuera(con, c):
+    """Por qué un carro no puede ir en un tren de salida (lista vacía = sí puede)."""
+    motivos = [r["nombre"] or r["tipo"] for r in retenciones_activas(con, c["id"], True)]
+    if c["mal_orden"] and "Mal orden" not in motivos:
+        motivos.append("Mal orden")
+    if con.execute("""SELECT 1 FROM tren_carro x JOIN tren t ON t.id=x.tren_id WHERE t.estado='en_formación'
+                      AND x.inicial=? AND x.numero=?""", (c["inicial"], c["numero"])).fetchone():
+        motivos.append("ya está en otro tren")
+    return motivos
+
+def crear_tren(con, d, estacion_id, carros):
     tid = insertar(con, "tren", {"identificacion": d["identificacion"], "direccion": "salida", "ferrocarril": d["ferrocarril"],
-                                 "estacion_id": via["estacion_id"], "estado": "en_formación", "creado_en": ahora()})
-    for i, c in enumerate(buenos, 1):
-        g = con.execute("""SELECT g.*, cl.nombre cons FROM guia g LEFT JOIN cliente cl ON cl.id=g.consignatario_id
-            WHERE inicial=? AND numero_carro=? AND g.estado IN ('activa','emitida') ORDER BY g.id DESC""", (c["inicial"], c["numero"])).fetchone()
+                                 "estacion_id": estacion_id, "estado": "en_formación", "creado_en": ahora()})
+    for i, c in enumerate(carros, 1):
+        g = guia_activa(con, c)
         insertar(con, "tren_carro", {"tren_id": tid, "secuencia": i, "inicial": c["inicial"], "numero": c["numero"], "tipo_aar": c["tipo_aar"],
             "cargado": c["cargado"], "stcc": g["stcc"] if g else None, "guia_numero": g["numero"] if g else None,
             "consignatario": g["cons"] if g else None})
-    revision = peligrosos.texto_revision(*peligrosos.revisar_tren(con, tid))
-    return {"mensaje": f"Tren #{tid} formado con {len(buenos)} carros." + (" Fuera: " + "; ".join(fuera) if fuera else "") + revision}
+    return tid, peligrosos.texto_revision(*peligrosos.revisar_tren(con, tid))
+
+@accion("trenes", "armar", "Armar tren con iconos", "mover",
+        [C("identificacion", "Identificación del tren", req=True), C("ferrocarril", "Entrega a", req=True, opciones="ferrocarriles"),
+         C("carros", "Carros en orden", "area", True)],
+        "Los carros van en el orden de la lista, del primero (junto a la locomotora) al último.")
+def armar(con, u, d):
+    try:
+        ids = json.loads(d["carros"])
+        assert isinstance(ids, list) and all(isinstance(x, int) for x in ids)
+    except (ValueError, AssertionError):
+        raise ReglaError("La lista de carros llegó dañada. Vuelve a armar el tren.", 400)
+    if not ids:
+        raise ReglaError("Agrega al menos un carro al tren.", 400)
+    if len(ids) > 200 or len(set(ids)) != len(ids):
+        raise ReglaError("La lista tiene carros repetidos o demasiados carros.", 400)
+    carros, problemas, estaciones = [], [], set()
+    for i in ids:
+        c = carro_por_id(con, i)
+        if not c["en_linea"] or not c["via_id"]:
+            problemas.append(f"{c['inicial']} {c['numero']} (ya no está en línea)"); continue
+        estaciones.add(con.execute("SELECT estacion_id FROM via WHERE id=?", (c["via_id"],)).fetchone()["estacion_id"])
+        motivos = motivos_fuera(con, c)
+        if motivos:
+            problemas.append(f"{c['inicial']} {c['numero']} ({', '.join(motivos)})")
+        carros.append(c)
+    if problemas:
+        raise ReglaError("Quita estos carros del tren: " + "; ".join(problemas))
+    if len(estaciones) != 1:
+        raise ReglaError("Todos los carros del tren deben estar en la misma estación.")
+    tid, revision = crear_tren(con, d, estaciones.pop(), carros)
+    return {"tren": tid, "mensaje": f"Tren #{tid} «{d['identificacion']}» formado con {len(carros)} carros, en el orden que armaste." + revision}
 
 @accion("trenes", "despachar", "Confirmar entrega en intercambio", "confirmar", ID + [FECHA],
         "Registra que los carros salieron de la línea. No autoriza circulación: eso corresponde a despacho.", oculta=True)

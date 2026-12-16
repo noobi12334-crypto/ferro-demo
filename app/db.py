@@ -159,6 +159,9 @@ CREATE TABLE IF NOT EXISTS pesaje(id INTEGER PRIMARY KEY, folio TEXT NOT NULL UN
   limite_kg INTEGER, sobrepeso_kg INTEGER NOT NULL DEFAULT 0, guia_numero TEXT, peso_documentado_kg INTEGER, diferencia_kg INTEGER,
   resultado TEXT NOT NULL, valido INTEGER NOT NULL, observaciones TEXT, segundo INTEGER NOT NULL DEFAULT 0, via_id INTEGER REFERENCES via(id),
   nota TEXT, creado_por TEXT NOT NULL, creado_en TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS sesion(huella TEXT PRIMARY KEY, usuario TEXT NOT NULL, creada REAL NOT NULL, expira REAL NOT NULL,
+  practica INTEGER NOT NULL DEFAULT 0, remoto INTEGER NOT NULL DEFAULT 0, ultimo_uso REAL);
+CREATE INDEX IF NOT EXISTS sesion_usuario ON sesion(usuario);
 CREATE TABLE IF NOT EXISTS locomotora(id INTEGER PRIMARY KEY, inicial TEXT NOT NULL, numero TEXT NOT NULL, modelo TEXT,
   potencia_hp INTEGER, peso_kg INTEGER, longitud_m REAL, estacion_id INTEGER REFERENCES estacion(id),
   estado TEXT NOT NULL DEFAULT 'servicio', nota TEXT, creada_en TEXT NOT NULL, UNIQUE(inicial, numero));
@@ -182,6 +185,7 @@ COLUMNAS_RED = {
     "mensaje_edi": [("operativo", "TEXT"), ("autorizado_por", "TEXT"), ("autorizado_en", "TEXT"), ("enviado_por", "TEXT"),
                     ("enviado_en", "TEXT"), ("canal", "TEXT"), ("conciliado_por", "TEXT"), ("conciliado_en", "TEXT"),
                     ("conciliacion_nota", "TEXT"), ("deriva_de", "INTEGER REFERENCES mensaje_edi(id)"), ("motivo", "TEXT")],
+    "usuario": [("mfa_secreto", "TEXT"), ("mfa_pendiente", "TEXT"), ("mfa_ultimo", "INTEGER"), ("mfa_respaldo", "TEXT")],
     "mercancia": [("onu", "TEXT"), ("nombre_envio", "TEXT"), ("clase", "TEXT"), ("riesgo_secundario", "TEXT"),
                   ("grupo_embalaje", "TEXT"), ("gre", "TEXT")],
 }

@@ -84,13 +84,43 @@ Anthropic. Se ajusta en `app/ia.py` (`MODELO`, `ESFUERZO`).
 
 1. En la Mac, doble clic en `Abrir para telefono.command` (si FerroGestión ya está abierto, cierra antes esa ventana).
    Si macOS pregunta si Python puede aceptar conexiones entrantes, elige «Permitir».
-2. En la Mac, entra con el usuario que usará el teléfono y cambia su contraseña (botón «Contraseña»).
+2. En la Mac, entra con el usuario que usará el teléfono y cambia su contraseña (botón «Acceso»).
    Desde otro equipo no se acepta la contraseña inicial.
 3. En el teléfono, conectado al mismo Wi-Fi, abre en Chrome la dirección que muestra la Terminal.
 4. Menú ⋮ → «Agregar a la pantalla principal».
 
-La conexión no va cifrada: úsalo solo en una red privada y con datos de prueba. En una red institucional se
-necesita autorización del área de informática. La carpeta `android` tiene el código de la app (sin compilar);
+Así la conexión no va cifrada: úsalo solo en una red privada y con datos de prueba, o arranca con cifrado (abajo).
+En una red institucional se necesita autorización del área de informática.
+
+### Conexión cifrada (HTTPS)
+
+```
+python3 iniciar.py --red --https
+```
+
+- Si defines `FERRO_CERT` y `FERRO_KEY` (rutas a un certificado y su llave en formato PEM, por ejemplo los que
+  entregue informática), usa esos.
+- Si no, crea un **certificado propio** con el programa `openssl` del sistema y lo guarda en la carpeta
+  `certificados` (no se sube a git; la llave queda solo legible para tu usuario). Se vuelve a crear solo si cambia
+  la dirección de red.
+- Un certificado propio cifra la conexión, pero el navegador no lo reconoce y muestra un aviso la primera vez. La
+  Terminal imprime su **huella SHA-256**: compárala con la que muestra el navegador (candado → certificado) antes de
+  aceptarlo.
+- Con HTTPS la galleta de sesión lleva la marca `Secure`.
+
+### Sesiones y segundo factor
+
+- Las sesiones duran 8 horas y **siguen abiertas aunque se reinicie el programa**. En la base solo se guarda el
+  resumen SHA-256 de cada token, no el token.
+- Cambiar la contraseña cierra tus sesiones en otros equipos. Si el administrador te pone una contraseña nueva o te
+  desactiva, se cierran todas.
+- Restaurar un respaldo cierra todas las sesiones.
+- **Segundo factor (opcional, por persona):** botón «Acceso» → «Activar segundo factor». Funciona con cualquier
+  aplicación de autenticación estándar (TOTP, 6 dígitos cada 30 segundos) y no se conecta a internet. Se entregan
+  8 códigos de respaldo de un solo uso. Cada código sirve una sola vez, y los intentos fallidos cuentan para el
+  bloqueo de 5 minutos.
+- **Administrador:** «Seguridad → Sesiones abiertas» muestra quién está dentro y desde dónde. En «Usuarios» puede
+  cerrar las sesiones de una persona o quitarle el segundo factor si perdió el teléfono (queda en la bitácora). La carpeta `android` tiene el código de la app (sin compilar);
 ver `android/LEEME.txt`.
 
 Cada carpeta del programa tiene sus propios datos (`ferro2.db`). Para conservar lo capturado en una carpeta
@@ -461,8 +491,8 @@ Confírmalas con el socio antes de certificar:
 - No genera 404, 410, 424, 426 ni 824: faltan sus guías de implementación.
 - No incluye car hire ni TRAIN II, factura fiscal ni lectores AEI. El asistente de IA es opcional y viene apagado.
 - No sustituye señalización, enclavamientos ni las autorizaciones de circulación y maniobra.
-- Es un prototipo: usa SQLite y un solo servidor. Faltan PostgreSQL, HTTPS, doble factor, respaldos y una revisión
-  de seguridad antes de producción. El diseño objetivo sigue siendo React, FastAPI y PostgreSQL/PostGIS.
+- Es un prototipo: usa SQLite y un solo servidor. Tiene HTTPS opcional, sesiones guardadas y segundo factor, pero
+  faltan PostgreSQL y una revisión de seguridad independiente antes de producción. El diseño objetivo sigue siendo React, FastAPI y PostgreSQL/PostGIS.
 
 ## Antes de usarlo institucionalmente
 

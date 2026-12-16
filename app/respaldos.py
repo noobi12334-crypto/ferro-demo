@@ -132,5 +132,8 @@ def accion_restaurar(con, u, d):
         origen.backup(con)          # reemplaza el contenido de la base abierta
     finally:
         origen.close()
+    from . import db
+    db.preparar_personal(con); db.preparar_red(con)      # una copia vieja recibe las tablas nuevas
+    con.execute("DELETE FROM sesion")                    # no revive sesiones que ya se habían cerrado
     return {"mensaje": f"Se restauró la copia del {elegida['fecha']:%Y-%m-%d %H:%M}. "
-                       f"Los datos anteriores quedaron en {previa.name}. Vuelve a cargar la página."}
+                       f"Los datos anteriores quedaron en {previa.name}. Se cerraron todas las sesiones: vuelve a entrar."}

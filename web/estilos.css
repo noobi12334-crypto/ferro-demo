@@ -680,3 +680,10 @@ body.arrastrando, body.arrastrando * { cursor: grabbing !important; user-select:
 .practica-aviso[hidden]{display:none}.practica-aviso button{background:#fffbea;color:#3d2a00}.practica-aviso button.principal{background:#3d2a00;color:#fff;border-color:#3d2a00}
 body.modo-practica #menu-lateral,body.modo-practica .menu-lateral{box-shadow:inset -6px 0 0 #ffd54f}
 body.modo-practica .barra-superior{border-top:6px solid #ffb300}
+
+/* Mi acceso: clave del segundo factor y códigos de respaldo */
+.clave-mfa { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 1.25rem; letter-spacing: .06em; padding: 10px 14px;
+  background: var(--fondo-suave, rgba(127,127,127,.12)); border-radius: 8px; user-select: all; word-break: break-all; }
+.enlace-mfa { display: block; word-break: break-all; font-size: .8rem; margin-top: 6px; user-select: all; }
+.codigos-respaldo { columns: 2; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 1.05rem; list-style: none; padding: 0; }
+.codigos-respaldo li { padding: 4px 0; }

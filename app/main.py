@@ -1,5 +1,5 @@
 """Servidor local: API y archivos de la interfaz. Usa solo la biblioteca estándar de Python."""
-import csv, io, ipaddress, json, logging, os, secrets, sqlite3, threading, time
+import csv, io, ipaddress, json, logging, os, secrets, sqlite3, ssl, sys, threading, time
 from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -9,11 +9,12 @@ from . import VERSION, db, nucleo
 from . import patio, comercial, intermodal, edi, reglas, catalogos, utilerias, seguridad, reportes, personal   # registran vistas y acciones
 from . import asistente, alertas, respaldos, red, historial, toneladas, inspeccion, basculas, documentos, simulacion, locomotoras
 from . import ia                    # después de los módulos: lee sus vistas y acciones
+from . import sesiones as ses, certificado
 from .nucleo import ReglaError, ACCIONES, VISTAS, FUENTES, MODULOS, puede, exigir
 
 WEB = Path(__file__).resolve().parent.parent / "web"
 ESTATICOS = {"/": ("index.html", "text/html"), "/index.html": ("index.html", "text/html"),
-             "/app.js": ("app.js", "text/javascript"), "/ayuda.js": ("ayuda.js", "text/javascript"), "/opciones.js": ("opciones.js", "text/javascript"), "/arrastre.js": ("arrastre.js", "text/javascript"), "/drawer.js": ("drawer.js", "text/javascript"), "/documentos.js": ("documentos.js", "text/javascript"), "/edi.js": ("edi.js", "text/javascript"), "/simulacion.js": ("simulacion.js", "text/javascript"), "/estilos.css": ("estilos.css", "text/css"),
+             "/app.js": ("app.js", "text/javascript"), "/ayuda.js": ("ayuda.js", "text/javascript"), "/opciones.js": ("opciones.js", "text/javascript"), "/arrastre.js": ("arrastre.js", "text/javascript"), "/drawer.js": ("drawer.js", "text/javascript"), "/documentos.js": ("documentos.js", "text/javascript"), "/edi.js": ("edi.js", "text/javascript"), "/simulacion.js": ("simulacion.js", "text/javascript"), "/seguridad.js": ("seguridad.js", "text/javascript"), "/estilos.css": ("estilos.css", "text/css"),
              "/marca.css": ("marca.css", "text/css"), "/logo.png": ("logo.png", "image/png"),
              "/manifest.json": ("manifest.json", "application/manifest+json"),
              "/icono-192.png": ("icono-192.png", "image/png"), "/icono-512.png": ("icono-512.png", "image/png")}
@@ -34,7 +35,7 @@ def _campo(con, c):
 
 class Aplicacion:
     def __init__(self, ruta_db=None, clave_demo=None):
-        self.ruta_db, self.sesiones, self.intentos = ruta_db, {}, {}
+        self.ruta_db, self.intentos, self.https = ruta_db, {}, False
         self.conversaciones = {}         # token de sesión -> mensajes con la IA (se pierden al cerrar el programa)
         clave = clave_demo or os.environ.get("FERRO_CLAVE_DEMO") or secrets.token_urlsafe(9)
         self.clave_inicial = clave
@@ -42,6 +43,8 @@ class Aplicacion:
         if db.inicializar(con, clave):
             print(f"\nUsuarios demo: {', '.join(n for n, _ in db.USUARIOS_DEMO)}\nContraseña inicial: {clave}\n")
         con.close()
+        self.sesiones = ses.Sesiones(ruta_db)      # en la base: sobreviven a un reinicio del programa
+        self.sesiones.limpiar()
 
     # ------------------------------------------------------------ rutas
     def entrar(self, con, _u, b, pet):
@@ -55,15 +58,34 @@ class Aplicacion:
             with nucleo.transaccion(con):
                 nucleo.registrar(con, nombre, "acceso_rechazado", {})
             raise ReglaError("Usuario o contraseña incorrectos.", 401)
-        self.intentos.pop(nombre, None)
         if pet["remoto"] and str(b.get("clave", "")) == self.clave_inicial:     # la contraseña demo es conocida
             raise ReglaError("Desde otro equipo no se permite la contraseña inicial. "
-                             "Cámbiala primero en la computadora (botón Contraseña).", 403)
+                             "Cámbiala primero en la computadora (botón Acceso).", 403)
+        como = "contraseña"
+        if r["mfa_secreto"]:                     # segundo factor activado para esta persona
+            texto = str(b.get("codigo") or "").strip()
+            if not texto:
+                return Respuesta({"mfa": True, "error": "Escribe el código de 6 dígitos de tu aplicación de autenticación."}, 401)
+            paso = ses.verificar(r["mfa_secreto"], texto, r["mfa_ultimo"])
+            resto = None if paso is not None else ses.usar_respaldo(r["mfa_respaldo"], texto)
+            if paso is None and resto is None:
+                self.intentos[nombre] = fallos + [time.time()]
+                with nucleo.transaccion(con):
+                    nucleo.registrar(con, nombre, "acceso_rechazado", {"motivo": "código de segundo factor"})
+                return Respuesta({"mfa": True, "error": "Código incorrecto, vencido o ya usado."}, 401)
+            with nucleo.transaccion(con):
+                if paso is not None:
+                    con.execute("UPDATE usuario SET mfa_ultimo=? WHERE id=?", (paso, r["id"]))
+                    como = "contraseña y código"
+                else:
+                    con.execute("UPDATE usuario SET mfa_respaldo=? WHERE id=?", (resto, r["id"]))
+                    como = "contraseña y código de respaldo"
+        self.intentos.pop(nombre, None)
         token = secrets.token_urlsafe(32)
-        self.sesiones[token] = {"nombre": r["nombre"], "expira": time.time() + 8 * 3600}
+        self.sesiones[token] = {"nombre": r["nombre"], "expira": time.time() + ses.DURACION, "remoto": pet["remoto"]}
         with nucleo.transaccion(con):
-            nucleo.registrar(con, nombre, "acceso", {})
-        cookie = f"sesion={token}; HttpOnly; SameSite=Strict; Max-Age={8 * 3600}; Path=/"
+            nucleo.registrar(con, nombre, "acceso", {"con": como, "desde": "otro equipo" if pet["remoto"] else "este equipo"})
+        cookie = f"sesion={token}; HttpOnly; SameSite=Strict; Max-Age={ses.DURACION}; Path=/" + ("; Secure" if self.https else "")
         return Respuesta({"nombre": r["nombre"], "rol": r["rol"]}, cabeceras=[("Set-Cookie", cookie)])
 
     def salir(self, con, u, b, pet):
@@ -84,7 +106,12 @@ class Aplicacion:
         practica = simulacion.es_practica(con)
         if practica:
             mods = [m for m in mods if m["id"] not in simulacion.MODULOS_FUERA]
-        return {"usuario": u["nombre"], "rol": nucleo.ROLES.get(u["rol"], u["rol"]), "modulos": mods,
+        real = db.conectar(self.ruta_db)        # el segundo factor vive en la base real, también en práctica
+        try:
+            mfa = bool(real.execute("SELECT mfa_secreto FROM usuario WHERE nombre=?", (u["nombre"],)).fetchone()[0])
+        finally:
+            real.close()
+        return {"usuario": u["nombre"], "rol": nucleo.ROLES.get(u["rol"], u["rol"]), "modulos": mods, "mfa": mfa, "https": self.https,
                 "ferrocarril": nucleo.parametro(con, "ferrocarril_nombre"), "ia": ia.activa(con), "practica": practica}
 
     def practica(self, con, u, b, pet):
@@ -101,6 +128,7 @@ class Aplicacion:
             sesion["practica"] = True
         else:
             raise ReglaError("Acción desconocida.", 400)
+        self.sesiones[pet["token"]] = sesion
         self.conversaciones.pop(pet["token"], None)          # la IA no mezcla conversaciones de práctica y reales
         with nucleo.transaccion(con):
             nucleo.registrar(con, u["nombre"], f"practica_{que}", {})
@@ -136,7 +164,54 @@ class Aplicacion:
                          cabeceras=[("Content-Disposition", f'attachment; filename="{nombre}.csv"')])
 
     def hacer(self, con, u, b, pet):
-        return nucleo.ejecutar(con, u, pet["param"], b)
+        r = nucleo.ejecutar(con, u, pet["param"], b)
+        if pet["param"] == "seguridad.mi_clave":      # con la contraseña nueva se cierran las demás sesiones
+            ses.cerrar_de(con, u["nombre"], salvo_token=pet["token"])
+        return r
+
+    def acceso(self, con, u, b, pet):
+        """Segundo factor y sesiones de la propia persona. Siempre en la base real, aun en modo práctica."""
+        r = con.execute("SELECT * FROM usuario WHERE nombre=?", (u["nombre"],)).fetchone()
+        que = b.get("accion")
+        def clave_correcta():
+            if not secrets.compare_digest(db.hash_clave(str(b.get("clave", "")), r["sal"]), r["hash"]):
+                raise ReglaError("La contraseña no coincide.", 400)
+        if que == "estado":
+            n = con.execute("SELECT COUNT(*) FROM sesion WHERE usuario=? AND expira>?", (u["nombre"], time.time())).fetchone()[0]
+            quedan = len(json.loads(r["mfa_respaldo"] or "[]"))
+            return {"mfa": bool(r["mfa_secreto"]), "sesiones": n, "respaldo": quedan, "https": self.https}
+        if que == "preparar":
+            clave_correcta()
+            if r["mfa_secreto"]:
+                raise ReglaError("El segundo factor ya está activado. Desactívalo primero si cambiaste de teléfono.")
+            secreto = ses.nuevo_secreto()
+            con.execute("UPDATE usuario SET mfa_pendiente=? WHERE id=?", (secreto, r["id"]))
+            return {"secreto": ses.agrupar(secreto), "enlace": ses.enlace(secreto, u["nombre"])}
+        if que == "confirmar":
+            paso = ses.verificar(r["mfa_pendiente"], b.get("codigo"))
+            if paso is None:
+                raise ReglaError("El código no coincide. Revisa que la hora del teléfono sea correcta y escribe el código que se ve ahora.", 400)
+            claros, guardados = ses.codigos_respaldo()
+            with nucleo.transaccion(con):
+                con.execute("UPDATE usuario SET mfa_secreto=mfa_pendiente, mfa_pendiente=NULL, mfa_ultimo=?, mfa_respaldo=? WHERE id=?",
+                            (paso, guardados, r["id"]))
+                nucleo.registrar(con, u["nombre"], "mfa_activar", {})
+            return {"respaldo": claros, "mensaje": "Segundo factor activado. Guarda los códigos de respaldo en un lugar seguro."}
+        if que == "quitar":
+            clave_correcta()
+            if r["mfa_secreto"] and ses.verificar(r["mfa_secreto"], b.get("codigo")) is None \
+                    and ses.usar_respaldo(r["mfa_respaldo"], b.get("codigo")) is None:
+                raise ReglaError("Escribe un código válido de tu aplicación (o uno de respaldo).", 400)
+            with nucleo.transaccion(con):
+                con.execute("UPDATE usuario SET mfa_secreto=NULL, mfa_pendiente=NULL, mfa_ultimo=NULL, mfa_respaldo=NULL WHERE id=?", (r["id"],))
+                nucleo.registrar(con, u["nombre"], "mfa_quitar", {"por": "la misma persona"})
+            return {"mensaje": "Segundo factor desactivado. Desde ahora basta la contraseña."}
+        if que == "cerrar_otras":
+            n = ses.cerrar_de(con, u["nombre"], salvo_token=pet["token"])
+            with nucleo.transaccion(con):
+                nucleo.registrar(con, u["nombre"], "sesiones_cerrar", {"cerradas": n})
+            return {"mensaje": f"Se cerraron {n} sesión(es) en otros equipos o navegadores." if n else "No tenías otras sesiones abiertas."}
+        raise ReglaError("Acción desconocida.", 400)
 
     def patio_grafico(self, con, u, b, pet):
         exigir(u, "ver")
@@ -207,7 +282,7 @@ class Aplicacion:
             raise ReglaError("Elige los dos mensajes que quieres comparar.", 400)
 
     def resolver(self, metodo, ruta):
-        fijas = {("POST", "/api/entrar"): (self.entrar, True), ("POST", "/api/practica"): (self.practica, False), ("POST", "/api/salir"): (self.salir, False),
+        fijas = {("POST", "/api/entrar"): (self.entrar, True), ("POST", "/api/practica"): (self.practica, False), ("POST", "/api/acceso"): (self.acceso, False), ("POST", "/api/salir"): (self.salir, False),
                  ("GET", "/api/menu"): (self.menu, False), ("GET", "/api/edi_comparar"): (self.edi_comparar, False), ("GET", "/api/patio"): (self.patio_grafico, False),
                  ("GET", "/api/buscar"): (self.buscar, False),
                  ("GET", "/api/ayuda"): (self.ayuda, False), ("GET", "/api/alertas"): (self.avisos, False), ("POST", "/api/asistente"): (self.preguntar, False),
@@ -258,9 +333,7 @@ class Aplicacion:
         except Exception:
             pass
         token = galleta["sesion"].value if "sesion" in galleta else None
-        sesion = self.sesiones.get(token)
-        if sesion and sesion["expira"] < time.time():
-            self.sesiones.pop(token, None); sesion = None
+        sesion = self.sesiones.get(token)         # las vencidas se borran al consultarlas
         pet = {"param": param, "token": token, "remoto": remoto, "consulta": {k: v[0] for k, v in parse_qs(partes.query).items()}}
         con = None
         try:
@@ -271,7 +344,7 @@ class Aplicacion:
                 usuario = dict(r) if r else None
             if not publico and not usuario:
                 return Respuesta({"error": "Inicia sesión."}, 401)
-            if usuario and sesion.get("practica") and funcion not in (self.practica, self.salir):
+            if usuario and sesion.get("practica") and funcion not in (self.practica, self.salir, self.acceso):
                 clave = param if funcion in (self.ver, self.hacer, self.formulario) else ""
                 if clave.split(".", 1)[0] in simulacion.MODULOS_FUERA:
                     return Respuesta({"error": "Seguridad y Utilerías no se usan en modo práctica: sal de la práctica primero."}, 403)
@@ -315,9 +388,11 @@ def respaldar_periodicamente(base, cada_segundos=3600):
     hilo.start()
     return hilo
 
-def crear_servidor(ruta_db=None, clave_demo=None, puerto=8000, red=False, respaldo_automatico=True):
-    """Por defecto solo escucha en este equipo. Con red=True admite teléfonos de la misma red local."""
+def crear_servidor(ruta_db=None, clave_demo=None, puerto=8000, red=False, respaldo_automatico=True, https=None):
+    """Por defecto solo escucha en este equipo. Con red=True admite teléfonos de la misma red local.
+    https=(certificado, llave) cifra la conexión (ver certificado.py)."""
     app = Aplicacion(ruta_db, clave_demo)
+    app.https = bool(https)
     if respaldo_automatico:
         respaldar_periodicamente(Path(ruta_db or os.environ.get("FERRO_DB", "ferro2.db")).resolve())
 
@@ -328,7 +403,8 @@ def crear_servidor(ruta_db=None, clave_demo=None, puerto=8000, red=False, respal
             self.send_response(r.estado)
             for k, v in [("Content-Type", r.tipo), ("Content-Length", str(len(r.cuerpo))), ("Cache-Control", "no-store"),
                          ("Content-Security-Policy", "default-src 'self'; img-src 'self' blob:; frame-ancestors 'none'"),
-                         ("X-Content-Type-Options", "nosniff"), *r.cabeceras]:
+                         ("X-Content-Type-Options", "nosniff"), ("Referrer-Policy", "no-referrer"),
+                         ("Permissions-Policy", "camera=(self), geolocation=(self), microphone=()"), *r.cabeceras]:
                 self.send_header(k, v)
             self.end_headers()
             self.wfile.write(r.cuerpo)
@@ -362,4 +438,13 @@ def crear_servidor(ruta_db=None, clave_demo=None, puerto=8000, red=False, respal
         daemon_threads = True
         allow_reuse_address = os.name != "nt"
 
-    return Servidor(("0.0.0.0" if red else "127.0.0.1", puerto), Manejador)
+        def handle_error(self, peticion, cliente):
+            if isinstance(sys.exc_info()[1], (ssl.SSLError, ConnectionError, TimeoutError)):
+                return                  # p. ej. alguien abrió http:// en el puerto cifrado: no ensucia la consola
+            super().handle_error(peticion, cliente)
+
+    servidor = Servidor(("0.0.0.0" if red else "127.0.0.1", puerto), Manejador)
+    if https:
+        # el saludo TLS se hace en el hilo de cada conexión, no en el que acepta: un cliente lento no detiene a los demás
+        servidor.socket = certificado.contexto(*https).wrap_socket(servidor.socket, server_side=True, do_handshake_on_connect=False)
+    return servidor

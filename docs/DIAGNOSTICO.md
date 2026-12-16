@@ -120,12 +120,14 @@ El sistema registra 57 pantallas y 133 operaciones. Por área:
 
 ## 7. Riesgos
 
-1. **Sin cifrado (HTTP).** Para usarlo en red hace falta HTTPS (proxy institucional o certificado). Hoy solo es
-   apto para pruebas en red privada.
-2. **Sesiones en memoria.** Se pierden al reiniciar. Las cookies sí son `HttpOnly` y `SameSite=Strict`, y hay
-   límite de intentos.
+1. ~~Sin cifrado (HTTP).~~ Hecho: `--https` con certificado institucional (`FERRO_CERT`/`FERRO_KEY`) o propio. Un
+   certificado propio muestra aviso en el navegador; para producción conviene uno de informática.
+2. ~~Sesiones en memoria.~~ Hecho: sesiones en la base (solo la huella SHA-256 del token). Se cierran al cambiar la
+   contraseña, desactivar a la persona o restaurar un respaldo. Las cookies son `HttpOnly`, `SameSite=Strict` y,
+   con HTTPS, `Secure`.
 3. **SQLite con un solo proceso.** No es para muchos usuarios simultáneos.
-4. **Sin MFA.**
+4. ~~Sin MFA.~~ Hecho: segundo factor TOTP opcional por persona, con códigos de respaldo y sin repetición de códigos.
+   Falta poder exigirlo por puesto.
 5. **Integraciones externas inexistentes.** RC2, Railinc, UMLER y TMS no tienen conexión porque no hay
    credenciales, documentación ni autorización. Por la regla 31 del prompt no se inventan; solo se puede importar y
    exportar archivos.
@@ -191,7 +193,7 @@ Las duraciones son en semanas de una persona desarrolladora, con revisión de la
 | J | FerroIA con documentos (RAG y citas) | 4 | Crédito y documentos autorizados | Base de conocimiento | Cada respuesta cita documento y página, o dice «no sé» |
 | K | Logística: calendario, Gantt y CPM | 4 | E | Planeación | Plan y ejecución comparables |
 | L | Preferencias por usuario y tema institucional | 1 | F | Personalización | Se conserva al entrar desde otro equipo |
-| M ★ | Seguridad: HTTPS en red, sesiones persistentes, MFA opcional | 3 | H | Endurecimiento | Pruebas de seguridad aprobadas |
+| M ★ | Seguridad: HTTPS en red, sesiones persistentes, MFA opcional — **hecho** | 3 | H | Endurecimiento | Pruebas de seguridad aprobadas |
 | N ★ | Pruebas integrales, manuales y piloto | 4 | Todas | Versión piloto | Validación operativa por la usuaria |
 
 **Ruta crítica:** A → B → C → H → M → N, unas 18 semanas. El resto corre en paralelo cuando hay más de una

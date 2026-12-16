@@ -26,7 +26,9 @@ async function api(ruta, cuerpo) {
       if (typeof cerrarCajon === "function") cerrarCajon();
       $("#app").hidden = true; $("#acceso").hidden = false;
     }
-    throw new Error(d.error || "Error");
+    const err = new Error(d.error || "Error");
+    err.datos = d;
+    throw err;
   }
   return d;
 }
@@ -581,11 +583,18 @@ async function arrancar() {
 }
 $("#acceso").onsubmit = async e => {
   e.preventDefault(); $("#error-acceso").textContent = "";
-  try { await api("entrar", Object.fromEntries(new FormData(e.target))); e.target.reset(); await arrancar(); }
-  catch (x) { $("#error-acceso").textContent = x.message; }
+  try {
+    await api("entrar", Object.fromEntries(new FormData(e.target)));
+    e.target.reset(); $("#acceso-codigo").hidden = true; await arrancar();
+  } catch (x) {
+    $("#error-acceso").textContent = x.message;
+    if (x.datos?.mfa) {                  // la contraseña fue correcta: falta el código del segundo factor
+      $("#acceso-codigo").hidden = false; e.target.elements.codigo.value = ""; e.target.elements.codigo.focus();
+    }
+  }
 };
 $("#salir").onclick = async () => { await api("salir", {}); location.reload(); };
-$("#clave").onclick = () => abrir("seguridad.mi_clave");
+$("#clave").onclick = () => verAcceso();
 conectarAyuda();
 document.addEventListener("keydown", e => {
   if (e.key === "/" && !/INPUT|TEXTAREA|SELECT/.test(e.target.tagName) && !document.querySelector("dialog[open]") && $("#buscar")) {

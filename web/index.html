@@ -19,6 +19,8 @@
   <p class="prototipo">Prototipo para presentación con datos ficticios. No es un sistema oficial de Tren Maya.</p>
   <label>Usuario <input name="usuario" autocomplete="username" autocapitalize="none" placeholder="Ej. patio, mesa, admin" required></label>
   <label>Contraseña <input name="clave" type="password" autocomplete="current-password" required></label>
+  <label id="acceso-codigo" hidden>Código de verificación <input name="codigo" inputmode="numeric" autocomplete="one-time-code"
+    placeholder="6 dígitos de tu aplicación, o un código de respaldo"></label>
   <label class="opcion"><input type="checkbox" id="ver-clave"> Mostrar contraseña</label>
   <button class="principal acceso-entrar">Entrar al centro de control</button>
   <p id="error-acceso" class="mal" role="alert"></p>
@@ -56,7 +58,7 @@
         <button type="button" id="consejos-btn" title="Ver consejos de esta pantalla">💡 <span>Consejos</span></button>
         <button type="button" id="letra" title="Cambiar el tamaño de la letra" aria-pressed="false">A+</button>
         <button type="button" id="tema" title="Cambiar entre modo día y modo noche" aria-pressed="false">🌙 <span>Noche</span></button>
-        <button type="button" id="clave" title="Cambiar mi contraseña">🔑 <span>Clave</span></button>
+        <button type="button" id="clave" title="Mi contraseña, segundo factor y sesiones">🔑 <span>Acceso</span></button>
         <button type="button" id="practica-btn" title="Entrar al simulador con datos ficticios">🎓 Practicar</button>
         <button type="button" id="salir">Salir</button>
       </div>
@@ -104,5 +106,6 @@
 <script src="documentos.js"></script>
 <script src="edi.js"></script>
 <script src="simulacion.js"></script>
+<script src="seguridad.js"></script>
 </body>
 </html>

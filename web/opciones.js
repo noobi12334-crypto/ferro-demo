@@ -62,7 +62,7 @@ const MENU_NUM = [
       ["Comercial", [[5, "Clientes", OV("catalogos.cliente")], [6, "Sinónimos de clientes", OV("catalogos.sinonimo")], [7, "Ferrocarriles y socios EDI", OV("catalogos.ferrocarril")],
         [8, "Mercancías (STCC)", OV("catalogos.mercancia")], [9, "Cargos incidentales", OV("catalogos.cargo")]]],
       ["Reglas", [[10, "Reglas de demora", OV("catalogos.demora_regla")], [11, "Colas de retención", OV("catalogos.tipo_retencion")], [12, "Códigos de condición de envío", OV("catalogos.condicion_envio")]]],
-      ["Usuarios", [[13, "Usuarios", OV("seguridad.usuarios")], [14, "Nuevo usuario", OA("seguridad.nuevo")], [15, "Bitácora de auditoría", OV("seguridad.bitacora")]]]]]]],
+      ["Usuarios", [[13, "Usuarios", OV("seguridad.usuarios")], [14, "Nuevo usuario", OA("seguridad.nuevo")], [15, "Bitácora de auditoría", OV("seguridad.bitacora")], [16, "Sesiones abiertas", OV("seguridad.sesiones")]]]]]]],
   ["Otro", [
     [10, "Utilerías", [
       ["Respaldos", [[1, "Respaldos", OV("utilerias.respaldos")], [2, "Respaldar ahora", OA("utilerias.respaldar")]]],

@@ -42,3 +42,15 @@ DISTANCIAS_TM = [
     ("CUN", "CTM", 375, "Aproximada: tramos 5 y 6"),
     ("PAL", "CTM", 515, "Aproximada: tramos 1 y 7"),
 ]
+
+# Vías de EJEMPLO por terminal (no es la distribución real de los patios, que no está publicada): sirven para empezar
+# a trabajar y se cambian o se quitan en Catálogos → Vías.  terminal, código, nombre, tipo, largo en m, cliente (código)
+VIAS_EJEMPLO_TM = [
+    ("POX", "R1", "Recepción 1", "recepcion", 220, None), ("POX", "R2", "Recepción 2", "recepcion", 220, None),
+    ("POX", "C1", "Clasificación 1", "clasificacion", 180, None), ("POX", "C2", "Clasificación 2", "clasificacion", 180, None),
+    ("POX", "CD", "Carga Cementos Demo", "cliente", 120, "CEM"), ("POX", "T1", "Taller", "taller", 80, None),
+    ("POX", "RMP", "Rampa intermodal", "rampa", 150, None), ("CUN", "P1", "Recepción Cancún", "recepcion", 250, None),
+    ("CUN", "IND", "Espuela Granos Demo", "cliente", 120, "GRA"), ("PAL", "IC", "Intercambio con Línea FA", "intercambio", 400, None),
+    ("PRG", "PR1", "Recepción Progreso", "recepcion", 300, None), ("PRG", "CMB", "Descarga de combustibles", "combustible", 240, None),
+    ("CTM", "CH1", "Recepción Chetumal", "recepcion", 250, None),
+]

@@ -790,3 +790,8 @@ input.de-modelo, select.de-modelo { border-color: var(--acento); background: var
 details.guia-tipo { margin: 4px 0; }
 details.guia-tipo summary { cursor: pointer; font-weight: 600; }
 details.guia-tipo ul { margin: 4px 0 6px; padding-left: 20px; }
+
+/* patio de una estación sin vías */
+.patio-vacio { padding: 20px 24px; }
+.patio-vacio h3 { margin: 0 0 6px; }
+.patio-vacio p { margin: 0 0 14px; color: var(--suave); max-width: 60ch; }

@@ -206,7 +206,10 @@ Poxilá – Progreso y Poxilá – Mérida, y las cinco terminales de carga anun
 Interoceánico), Poxilá, Progreso (combustibles y carga portuaria), Cancún y Chetumal. No toca lo que ya exista con el
 mismo código. Se tomó de comunicados públicos del Gobierno de México y de Proyectos México (2025-2026): los kilómetros,
 municipios y qué tramos llevan carga son preliminares y deben confirmarse con el área de operación. Después hay que
-agregar las vías de cada terminal en la pestaña «Vías».
+agregar las vías de cada terminal en la pestaña «Vías». Para empezar sin esos datos, el botón «Agregar vías de ejemplo a
+las terminales de Tren Maya» (en «Vías», o desde el patio de una terminal vacía) crea vías marcadas «(ejemplo)» solo en
+las terminales que no tienen ninguna: Poxilá 7, Cancún 2, Palenque 1, Progreso 2 y Chetumal 1. No son la distribución
+real de los patios; ajústalas o quítalas cuando operación dé las medidas.
 
 - **Estaciones y terminales:** tipo (terminal de carga, intermodal, de combustibles, patio, taller, conexión, puerto),
   tramo, kilómetro, municipio, qué maneja y si está en operación.

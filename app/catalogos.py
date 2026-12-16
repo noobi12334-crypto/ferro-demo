@@ -178,7 +178,7 @@ def _tramos(con):
     return [(r["id"], f"{r['codigo']} · {r['nombre']}") for r in con.execute("SELECT * FROM tramo ORDER BY codigo")]
 
 # ---------------------------------------------------------------- red de Tren Maya
-from .red_tren_maya import DISTANCIAS_TM, TERMINALES_TM, TRAMOS_TM   # noqa: E402
+from .red_tren_maya import DISTANCIAS_TM, TERMINALES_TM, TRAMOS_TM, VIAS_EJEMPLO_TM   # noqa: E402
 
 @accion("catalogos", "tramo__red_tren_maya", "Cargar tramos y terminales de Tren Maya", "maestros",
         nota="Agrega los 7 tramos, los ramales de Poxilá y las 5 terminales de carga anunciadas (Palenque, Poxilá, Progreso, Cancún "
@@ -206,7 +206,38 @@ def red_tren_maya(con, u, d):
     mensaje = f"Se agregaron {len(nuevos)} registros."
     if omitidos:
         mensaje += f" Ya existían y no se tocaron: {', '.join(omitidos)}."
-    return {"mensaje": mensaje + " Faltan las vías de cada terminal: agrégalas en la pestaña «Vías»."}
+    return {"mensaje": mensaje + " Faltan las vías de cada terminal: agrégalas en la pestaña «Vías» o usa «Agregar vías de ejemplo»."}
+
+@accion("catalogos", "via__tren_maya", "Agregar vías de ejemplo a las terminales de Tren Maya", "maestros",
+        nota="Solo para las terminales que todavía no tienen ninguna vía: les crea vías de EJEMPLO (Poxilá 7, Cancún 2, Palenque 1, "
+             "Progreso 2 y Chetumal 1) para que su patio aparezca. No es la distribución real de los patios: cambia los largos y "
+             "nombres, o quita las vías, cuando tengas los datos de operación. No toca las terminales que ya tienen vías.")
+def vias_tren_maya(con, u, d):
+    est = {r["codigo"]: r["id"] for r in con.execute("SELECT id, codigo FROM estacion")}
+    cli = {r["codigo"]: r["id"] for r in con.execute("SELECT id, codigo FROM cliente")}
+    con_vias = {r["estacion_id"] for r in con.execute("SELECT DISTINCT estacion_id FROM via")}
+    nuevas, faltan, ya = {}, [], []
+    for e, cod, nom, tipo, largo, c in VIAS_EJEMPLO_TM:
+        if e not in est:
+            if e not in faltan:
+                faltan.append(e)
+            continue
+        if est[e] in con_vias:
+            if e not in ya:
+                ya.append(e)
+            continue
+        insertar(con, "via", {"estacion_id": est[e], "codigo": cod, "nombre": nom + " (ejemplo)", "tipo": tipo,
+                              "longitud_m": largo, "cliente_id": cli.get(c)})
+        nuevas[e] = nuevas.get(e, 0) + 1
+    if not nuevas:
+        raise ReglaError("No hay terminales sin vías: no se agregó nada." + (f" Ya tienen vías: {', '.join(ya)}." if ya else "")
+                         + (f" Faltan las terminales {', '.join(faltan)}: cárgalas en «Tramos»." if faltan else ""), 400)
+    mensaje = f"Se agregaron {sum(nuevas.values())} vías de ejemplo: " + ", ".join(f"{e} {n}" for e, n in nuevas.items()) + "."
+    if ya:
+        mensaje += f" Ya tenían vías y no se tocaron: {', '.join(ya)}."
+    if faltan:
+        mensaje += f" Faltan las terminales {', '.join(faltan)}: cárgalas en «Tramos»."
+    return {"mensaje": mensaje + " Revisa largos y nombres con el área de operación."}
 
 @accion("catalogos", "distancia__tren_maya", "Cargar distancias entre terminales de Tren Maya", "maestros",
         nota="Agrega las distancias entre terminales vecinas (Poxilá – Progreso, Poxilá – Cancún, Poxilá – Palenque, Cancún – Chetumal "

@@ -252,7 +252,7 @@ def inicializar(con, clave_demo):
 ORDEN_TERMINALES = ["POX", "PRG", "CUN", "PAL", "CTM"]      # Poxilá primero: es la que abre la vista gráfica
 
 def sembrar(con):
-    from .red_tren_maya import DEMO_TERMINAL, DISTANCIAS_TM, TERMINALES_TM, TRAMOS_TM
+    from .red_tren_maya import DEMO_TERMINAL, DISTANCIAS_TM, TERMINALES_TM, TRAMOS_TM, VIAS_EJEMPLO_TM
     for k, v in {"ferrocarril_scac": "FDEM", "ferrocarril_nombre": "Gestión de carga · prototipo", "moneda": "MXN"}.items():
         insertar(con, "parametro", {"clave": k, "valor": v})
     tramo = {}
@@ -286,13 +286,7 @@ def sembrar(con):
                                              "estado": edo, "cp": cp, "sector": sector, "credito_detenido": cred})
     insertar(con, "sinonimo", {"texto": "CEMENTOS DEMO SA", "cliente_id": cli["CEM"]})
     vias = {}
-    for e, cod, nom, tipo, largo, c in [("POX", "R1", "Recepción 1", "recepcion", 220, None), ("POX", "R2", "Recepción 2", "recepcion", 220, None),
-            ("POX", "C1", "Clasificación 1", "clasificacion", 180, None), ("POX", "C2", "Clasificación 2", "clasificacion", 180, None),
-            ("POX", "CD", "Carga Cementos Demo", "cliente", 120, "CEM"), ("POX", "T1", "Taller", "taller", 80, None),
-            ("POX", "RMP", "Rampa intermodal", "rampa", 150, None), ("CUN", "P1", "Recepción Cancún", "recepcion", 250, None),
-            ("CUN", "IND", "Espuela Granos Demo", "cliente", 120, "GRA"), ("PAL", "IC", "Intercambio con Línea FA", "intercambio", 400, None),
-            ("PRG", "PR1", "Recepción Progreso", "recepcion", 300, None), ("PRG", "CMB", "Descarga de combustibles", "combustible", 240, None),
-            ("CTM", "CH1", "Recepción Chetumal", "recepcion", 250, None)]:
+    for e, cod, nom, tipo, largo, c in VIAS_EJEMPLO_TM:
         vias[cod] = insertar(con, "via", {"estacion_id": est[e], "codigo": cod, "nombre": nom, "tipo": tipo,
                                           "longitud_m": largo, "cliente_id": cli.get(c)})
     for s, n, socio in [("FDEM", "Tren Maya · carga (prototipo)", 0), ("SOCD", "Ferrocarril socio de demostración", 1)]:

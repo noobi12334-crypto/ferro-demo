@@ -403,6 +403,18 @@ async function pintarPatio(turno) {
   const buscar = h("input", { type: "search", id: "buscar", placeholder: "Buscar carro ( / )", "aria-label": "Buscar carro" });
   $("#filtros").replaceChildren(h("label", {}, h("span", {}, "Estación"), sel), h("label", {}, h("span", {}, "Buscar"), buscar));
 
+  if (!d.vias.length) {          // terminal sin vías: decir qué falta y llevar a resolverlo
+    const est = d.estaciones.find(e => String(e.id) === String(estacion));
+    $("#resumen").replaceChildren();
+    $("#contenido").replaceChildren(h("div", { class: "tarjeta patio-vacio" },
+      h("h3", {}, `${est ? est.codigo + " · " + est.nombre : "Esta estación"} todavía no tiene vías`),
+      h("p", {}, "El patio se dibuja con las vías de la estación. Da de alta sus vías reales o, para empezar, agrega vías de ejemplo y ajústalas después."),
+      h("div", { class: "fila" }, ...[
+        tieneAccion("catalogos.via__tren_maya") ? h("button", { type: "button", class: "principal", onclick: () => abrir("catalogos.via__tren_maya") }, "Agregar vías de ejemplo") : null,
+        menu.modulos.some(m => m.vistas.some(v => v.id === "catalogos.via")) ? h("button", { type: "button", onclick: () => irA({ modulo: "catalogos", vista: "catalogos.via" }) }, "Dar de alta vías") : null,
+      ].filter(Boolean))));
+    return;
+  }
   const carros = d.vias.flatMap(v => v.carros);
   const destinos = [...new Set(carros.map(c => c.destino).filter(Boolean))].sort();
   const destMapa = new Map(destinos.map((dest, i) => [dest, i % 5]));

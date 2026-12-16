@@ -715,3 +715,70 @@ button.indicador:hover { border-color: var(--acento); }
 .filtros-tablero summary { cursor: pointer; font-weight: 600; padding: 4px 0; }
 .filtros-tablero-campos { display: flex; flex-wrap: wrap; gap: 8px 12px; margin-top: 8px; }
 .filtros-tablero-campos select, .filtros-tablero-campos input { max-width: 15em; }
+
+/* Patio coloreado por grupo (mercancía, tipo, consignatario): texto con contorno para leerse sobre cualquier tono */
+.carro.por-grupo text { fill: #fff; paint-order: stroke; stroke: #102429; stroke-width: 2.5px; stroke-linejoin: round; }
+
+/* Lista de carros */
+.lista-barra { flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
+.lista-barra button.activa { border-color: var(--acento); background: var(--ok-fondo); }
+tr.seleccionada td { background: var(--ok-fondo); }
+.columnas-lista { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 4px 12px; margin: 8px 0; }
+
+/* Resumen */
+.resumen-patio { display: grid; grid-template-columns: minmax(180px, 230px) minmax(270px, 340px) 1fr; gap: 10px; align-items: start; }
+@media (max-width: 1100px) { .resumen-patio { grid-template-columns: 1fr 1fr; } .resumen-grafica { grid-column: 1 / -1; } }
+@media (max-width: 700px) { .resumen-patio { grid-template-columns: 1fr; } }
+.resumen-arbol { display: flex; flex-direction: column; gap: 2px; max-height: 70vh; overflow: auto; }
+.resumen-arbol details > summary { list-style: none; }
+.resumen-arbol details > summary::-webkit-details-marker { display: none; }
+.resumen-arbol details .arbol-nodo:not(summary .arbol-nodo) { padding-left: 22px; font-size: .85rem; }
+.arbol-nodo { display: flex; justify-content: space-between; gap: 8px; width: 100%; text-align: left; background: none; border: 0;
+  border-radius: 6px; padding: 5px 8px; color: var(--texto); font: inherit; cursor: pointer; }
+.arbol-nodo:hover { background: var(--fondo); }
+.arbol-nodo.activa { background: var(--ok-fondo); font-weight: 700; }
+.resumen-cifras h2, .resumen-grafica h2 { font-size: 1rem; margin: 0 0 8px; }
+.resumen-cifras dl { display: grid; grid-template-columns: 1fr auto; gap: 4px 10px; margin: 0; font-size: .88rem; }
+.resumen-cifras dt { color: var(--suave); }
+.resumen-cifras dd { margin: 0; font-weight: 700; text-align: right; }
+.resumen-grafica { position: relative; }
+.grafica-cuerpo { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; margin-top: 8px; }
+.segmento { stroke: var(--panel); stroke-width: 2px; cursor: pointer; }
+.segmento:hover, .segmento:focus { opacity: .85; outline: none; stroke: var(--texto); }
+.anillo-total { font-size: 34px; font-weight: 700; fill: var(--texto); }
+.anillo-sub { font-size: 13px; fill: var(--suave); }
+.grafica-leyenda { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; min-width: 220px; flex: 1; }
+.grafica-leyenda button { display: grid; grid-template-columns: 14px 1fr auto 3.2em; gap: 8px; align-items: center; width: 100%; text-align: left;
+  background: none; border: 0; border-radius: 6px; padding: 4px 6px; color: var(--texto); font: inherit; cursor: pointer; }
+.grafica-leyenda button:hover { background: var(--fondo); }
+.grafica-tip { position: absolute; pointer-events: none; background: var(--texto); color: var(--panel); padding: 4px 8px; border-radius: 6px;
+  font-size: .8rem; white-space: nowrap; z-index: 3; }
+.grafica-menu { position: absolute; z-index: 4; display: flex; flex-direction: column; gap: 4px; background: var(--panel); border: 1px solid var(--borde);
+  border-radius: 10px; padding: 8px; box-shadow: 0 6px 20px rgba(0,0,0,.18); width: 200px; }
+.barras { display: flex; flex-direction: column; gap: 4px; flex: 2; min-width: 280px; }
+.barra-fila { display: grid; grid-template-columns: minmax(90px, 28%) 1fr 3em; gap: 8px; align-items: center; background: none; border: 0;
+  padding: 3px 4px; border-radius: 6px; color: var(--texto); font: inherit; text-align: left; cursor: pointer; }
+.barra-fila:hover { background: var(--fondo); }
+.barra-nombre { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .85rem; }
+.barra-pista { height: 16px; display: block; }
+.barra-relleno { display: block; height: 100%; border-radius: 0 4px 4px 0; }
+
+/* Recorrido de trenes */
+.recorrido { margin-bottom: 10px; }
+.recorrido-cabeza { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+.recorrido-cabeza h2 { font-size: 1rem; margin: 0; }
+.recorrido-cabeza .botones { margin-left: auto; }
+.recorrido-linea { overflow-x: auto; margin-top: 6px; }
+.recorrido-via { stroke: var(--borde); stroke-width: 6; stroke-linecap: round; }
+.recorrido-avance { stroke-width: 6; stroke-linecap: round; }
+.recorrido-avance.a-tiempo { stroke: var(--ok); }
+.recorrido-avance.tarde { stroke: var(--peligro); }
+.recorrido-parada { fill: var(--panel); stroke: var(--suave); stroke-width: 3; }
+.recorrido-parada.hecha { fill: var(--ok); stroke: var(--ok); }
+.recorrido-parada.hecha.tarde { fill: var(--peligro); stroke: var(--peligro); }
+.recorrido-codigo { font-weight: 700; font-size: 14px; fill: var(--texto); }
+.recorrido-hora { font-size: 11px; fill: var(--suave); }
+.recorrido-hora.a-tiempo { fill: var(--ok); font-weight: 600; }
+.recorrido-hora.tarde { fill: var(--peligro); font-weight: 700; }
+.recorrido-actual { font-size: 11px; font-weight: 700; fill: var(--acento); }
+.recorrido-carros { margin-top: 6px; }

@@ -366,6 +366,8 @@ def _te(con):
 @vista("trenes", "trenes", "Trenes y consists",
        fila=[("trenes.recibir", "Recibir", {"Estado": "anticipado"}), ("trenes.despachar", "Entregar / despachar", {"Estado": "en formación"}),
              ("trenes.asignar_locomotora", "Locomotora", {"Estado": "en formación"}), ("trenes.asignar_locomotora", "Locomotora", {"Estado": "anticipado"}),
+             ("trenes.itinerario", "Recorrido", {"Estado": "en formación"}), ("trenes.itinerario", "Recorrido", {"Estado": "anticipado"}),
+             ("trenes.paso", "Paso por estación", {"Estado": "en formación"}), ("trenes.paso", "Paso por estación", {"Estado": "anticipado"}),
              ("edi.generar_418", "Generar 418", {"Sentido": "salida"}), ("trenes.anular", "Anular", {"Estado": "en formación"}),
              ("trenes.anular", "Anular", {"Estado": "anticipado"})])
 def trenes(con, f):

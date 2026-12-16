@@ -7,14 +7,14 @@ from urllib.parse import parse_qs, unquote, urlsplit
 
 from . import VERSION, db, nucleo
 from . import patio, comercial, intermodal, edi, reglas, catalogos, utilerias, seguridad, reportes, personal   # registran vistas y acciones
-from . import asistente, alertas, respaldos, red, historial, toneladas, inspeccion, basculas, documentos, simulacion, locomotoras, pizarras, tablero
+from . import asistente, alertas, respaldos, red, historial, toneladas, inspeccion, basculas, documentos, simulacion, locomotoras, pizarras, tablero, equipo, recorrido
 from . import ia                    # después de los módulos: lee sus vistas y acciones
 from . import sesiones as ses, certificado
 from .nucleo import ReglaError, ACCIONES, VISTAS, FUENTES, MODULOS, puede, exigir
 
 WEB = Path(__file__).resolve().parent.parent / "web"
 ESTATICOS = {"/": ("index.html", "text/html"), "/index.html": ("index.html", "text/html"),
-             "/app.js": ("app.js", "text/javascript"), "/ayuda.js": ("ayuda.js", "text/javascript"), "/opciones.js": ("opciones.js", "text/javascript"), "/arrastre.js": ("arrastre.js", "text/javascript"), "/drawer.js": ("drawer.js", "text/javascript"), "/documentos.js": ("documentos.js", "text/javascript"), "/edi.js": ("edi.js", "text/javascript"), "/simulacion.js": ("simulacion.js", "text/javascript"), "/seguridad.js": ("seguridad.js", "text/javascript"), "/tablero.js": ("tablero.js", "text/javascript"),
+             "/app.js": ("app.js", "text/javascript"), "/ayuda.js": ("ayuda.js", "text/javascript"), "/opciones.js": ("opciones.js", "text/javascript"), "/arrastre.js": ("arrastre.js", "text/javascript"), "/drawer.js": ("drawer.js", "text/javascript"), "/documentos.js": ("documentos.js", "text/javascript"), "/edi.js": ("edi.js", "text/javascript"), "/simulacion.js": ("simulacion.js", "text/javascript"), "/seguridad.js": ("seguridad.js", "text/javascript"), "/tablero.js": ("tablero.js", "text/javascript"), "/carros.js": ("carros.js", "text/javascript"),
              "/pizarra.html": ("pizarra.html", "text/html"), "/pizarra.js": ("pizarra.js", "text/javascript"), "/pizarra.css": ("pizarra.css", "text/css"), "/estilos.css": ("estilos.css", "text/css"),
              "/marca.css": ("marca.css", "text/css"), "/logo.png": ("logo.png", "image/png"),
              "/manifest.json": ("manifest.json", "application/manifest+json"),
@@ -275,6 +275,25 @@ class Aplicacion:
         exigir(u, "edi")
         return edi.detalle(con, int(pet["param"]))
 
+    def carros(self, con, u, b, pet):
+        exigir(u, "ver")
+        q = pet["consulta"]
+        if q.get("ids") is not None:
+            try:
+                ids = [int(x) for x in q["ids"].split(",") if x.strip()]
+            except ValueError:
+                raise ReglaError("Lista de carros no válida.", 400)
+            return {"carros": equipo.carros(con, ids=ids)}
+        e = q.get("estacion")
+        if e and not e.isdigit():
+            raise ReglaError("Estación no válida.", 400)
+        return equipo.datos(con, int(e) if e else None)
+
+    def recorrido(self, con, u, b, pet):
+        exigir(u, "ver")
+        q = pet["consulta"]
+        return recorrido.recorridos(con, q.get("estado") or "activos", q.get("orden") or "id")
+
     def tablero(self, con, u, b, pet):
         exigir(u, "ver")
         return tablero.calcular(con, u, pet["consulta"], ruta_db=self.ruta_db)
@@ -296,7 +315,7 @@ class Aplicacion:
 
     def resolver(self, metodo, ruta):
         fijas = {("POST", "/api/entrar"): (self.entrar, True), ("POST", "/api/practica"): (self.practica, False), ("POST", "/api/acceso"): (self.acceso, False), ("POST", "/api/salir"): (self.salir, False),
-                 ("GET", "/api/menu"): (self.menu, False), ("GET", "/api/tablero"): (self.tablero, False), ("GET", "/api/edi_comparar"): (self.edi_comparar, False), ("GET", "/api/patio"): (self.patio_grafico, False),
+                 ("GET", "/api/menu"): (self.menu, False), ("GET", "/api/tablero"): (self.tablero, False), ("GET", "/api/carros"): (self.carros, False), ("GET", "/api/recorrido"): (self.recorrido, False), ("GET", "/api/edi_comparar"): (self.edi_comparar, False), ("GET", "/api/patio"): (self.patio_grafico, False),
                  ("GET", "/api/buscar"): (self.buscar, False),
                  ("GET", "/api/ayuda"): (self.ayuda, False), ("GET", "/api/alertas"): (self.avisos, False), ("POST", "/api/asistente"): (self.preguntar, False),
                  ("POST", "/api/ia"): (self.preguntar_ia, False), ("POST", "/api/ia/reiniciar"): (self.reiniciar_ia, False)}

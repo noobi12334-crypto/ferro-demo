@@ -259,6 +259,34 @@ incompleto. El programa no inventa el dato.
 **Límites:** la longitud y el tonelaje máximos se revisan solo si el administrador los captura en «Límites de longitud y
 tonelaje» (opción `3.12`), porque cada ferrocarril fija los suyos. Si se dejan vacíos, no se revisan.
 
+## Lista de carros, resumen, portapapeles y recorrido de trenes
+
+**En «Patio y Mesa de Carros»:**
+- **Lista de carros:** todos los datos de cada carro en línea: tipo, vía, posición, estado, mercancía, peso, guía,
+  consignatario, destino, retenciones, estadía, último movimiento y tren.
+  - «Columnas…» elige qué se ve; se recuerda en ese equipo.
+  - Se ordena tocando el encabezado.
+  - Se marcan carros, se exportan a CSV o se pasan al portapapeles.
+- **Resumen:** cifras de toda la red, de una estación o de una vía (se eligen en el árbol), y una gráfica de anillo o
+  barras agrupada por estado, tipo, mercancía, destino, consignatario, vía, estadía o tren.
+  - Toca una parte para ver esos carros en la lista o pasarlos al portapapeles.
+  - La gráfica usa 8 colores en orden fijo; lo demás se junta en «Otros», y «sin dato» o «vacío» van en gris.
+- **Vista gráfica:** además de estado, destino, peligrosos y estadía, colorea por mercancía, tipo o consignatario.
+
+**Portapapeles (📋 arriba):** junta carros de cualquier pantalla y de la ficha del carro. Desde ahí se ven en la lista,
+se exportan o se arma un tren con ellos. Se guarda en el navegador de ese equipo, por usuario. Los carros que salen de
+la línea se quitan solos.
+
+**Recorrido (en «Camino e intercambios»):** cada tren sobre su recorrido por estaciones, con la hora programada contra
+la hora real de llegada y salida, el atraso y dónde va.
+- El recorrido se captura con el botón «Recorrido» del tren: las estaciones en orden, la hora de salida, la velocidad
+  media y la espera por estación.
+- Las horas programadas salen de Catálogos → Distancias. Si falta una distancia, la hora queda vacía y el programa lo
+  dice.
+- Las horas reales se anotan con «Registrar paso». No hay conexión con un sistema de despacho, y anotar un paso no
+  autoriza la circulación.
+- La tolerancia de atraso es el parámetro `tolerancia_atraso_min` (15 minutos si no se captura).
+
 ## Pizarras operativas (monitores)
 
 En «Pizarras operativas» (opciones `7.12` a `7.14`) hay pizarras guardadas para los monitores de oficina y patio. Las

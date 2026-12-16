@@ -76,7 +76,8 @@ async function abrirCajonCarro(ident, silencioso = false) {
   ].filter(Boolean) : [];
 
   const cuerpo = [
-    h("div", { class: "fila" }, ...insig),
+    h("div", { class: "fila" }, ...insig,
+      c.en_linea ? h("button", { type: "button", onclick: () => alPortapapeles([c.id]) }, leerPortapapeles().includes(c.id) ? "📋 Ya está en el portapapeles" : "📋 Al portapapeles") : null),
     c.restriccion ? h("div", { class: "hallazgo error" }, h("b", {}, "Restricción: "), c.restriccion) : null,
     h("section", { class: "cajon-bloque" },
       h("h3", {}, "Ubicación y especificaciones"),

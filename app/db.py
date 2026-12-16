@@ -163,6 +163,9 @@ CREATE TABLE IF NOT EXISTS pizarra(id INTEGER PRIMARY KEY, nombre TEXT NOT NULL,
   paneles TEXT NOT NULL, por_pantalla INTEGER NOT NULL DEFAULT 4, rotacion_seg INTEGER NOT NULL DEFAULT 20, texto TEXT NOT NULL DEFAULT 'grande',
   resolucion TEXT NOT NULL DEFAULT 'auto', actualizar_seg INTEGER NOT NULL DEFAULT 60, tema TEXT NOT NULL DEFAULT 'institucional',
   activa INTEGER NOT NULL DEFAULT 1, creada_por TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS tren_parada(id INTEGER PRIMARY KEY, tren_id INTEGER NOT NULL REFERENCES tren(id), orden INTEGER NOT NULL,
+  estacion_id INTEGER NOT NULL REFERENCES estacion(id), llegada_prog TEXT, salida_prog TEXT, llegada_real TEXT, salida_real TEXT,
+  registrado_por TEXT, UNIQUE(tren_id, orden));
 CREATE TABLE IF NOT EXISTS sesion(huella TEXT PRIMARY KEY, usuario TEXT NOT NULL, creada REAL NOT NULL, expira REAL NOT NULL,
   practica INTEGER NOT NULL DEFAULT 0, remoto INTEGER NOT NULL DEFAULT 0, ultimo_uso REAL);
 CREATE INDEX IF NOT EXISTS sesion_usuario ON sesion(usuario);

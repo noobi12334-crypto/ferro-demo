@@ -308,8 +308,11 @@ async function pintar() {
     franjaDeAyuda();
     return pintarInicio(turno).catch(e => avisar(e.message, true));
   }
-  const especiales = modulo.id === "patio" ? [{ id: "grafico", titulo: "Vista gráfica", filtros: [], fila: [], nota: "Vista de planeación. No sustituye señalización, enclavamientos ni autorizaciones de maniobra. Arrastra un carro a otra vía o tócalo para abrir su ficha." }]
-    : modulo.id === "trenes" && modulo.acciones.some(a => a.id === "trenes.armar") ? [{ id: "armar", titulo: "Armar tren", filtros: [], fila: [], nota: "Arma el consist arrastrando los carros en el orden en que irán, del frente a la cola." }] : [];
+  const especiales = modulo.id === "patio" ? [{ id: "grafico", titulo: "Vista gráfica", filtros: [], fila: [], nota: "Vista de planeación. No sustituye señalización, enclavamientos ni autorizaciones de maniobra. Arrastra un carro a otra vía o tócalo para abrir su ficha." },
+      { id: "lista", titulo: "Lista de carros", filtros: [], fila: [], nota: "Todos los datos de cada carro en línea. Elige columnas, marca carros y pásalos al portapapeles o expórtalos." },
+      { id: "resumen", titulo: "Resumen", filtros: [], fila: [], nota: "Cifras de la red, una estación o una vía, y una gráfica agrupada por el dato que elijas." }]
+    : modulo.id === "trenes" ? [{ id: "recorrido", titulo: "Recorrido", filtros: [], fila: [], nota: "Cada tren sobre su recorrido por estaciones: hora programada contra hora real de llegada y salida." },
+      ...(modulo.acciones.some(a => a.id === "trenes.armar") ? [{ id: "armar", titulo: "Armar tren", filtros: [], fila: [], nota: "Arma el consist arrastrando los carros en el orden en que irán, del frente a la cola." }] : [])] : [];
   const pestanas = especiales.concat(modulo.vistas);
   vista = pestanas.find(p => vista && p.id === vista.id) || pestanas[0] || null;
   $("#pestanas").replaceChildren(...pestanas.map(p => h("button", { role: "tab", class: vista && p.id === vista.id ? "activa" : "",
@@ -328,6 +331,9 @@ async function pintar() {
   try {
     if (vista.id === "grafico") return await pintarPatio(turno);
     if (vista.id === "armar") return await pintarArmador(turno);
+    if (vista.id === "lista") return await pintarListaCarros(turno);
+    if (vista.id === "resumen") return await pintarResumenPatio(turno);
+    if (vista.id === "recorrido") return await pintarRecorrido(turno);
     const qs = consulta();
     const d = await api(`vista/${vista.id}${qs ? "?" + qs : ""}`);
     if (turno !== pintado) return;
@@ -421,6 +427,7 @@ async function pintarPatio(turno) {
 
   const claseColor = c => {
     if (colorPatio === "destino") return c.destino ? "dest-" + destMapa.get(c.destino) : "dest-ninguno";
+    if (CAMPO_COLOR[colorPatio]) return "por-grupo";
     if (colorPatio === "peligro") return c.peligro ? "peligroso-v" : c.cargado ? "cargado" : "vacio";
     if (colorPatio === "estadia") {
       const dias = c.estadia_dias ?? 0;
@@ -438,11 +445,16 @@ async function pintarPatio(turno) {
     });
   };
 
+  const CAMPO_COLOR = { mercancia: 1, tipo: 1, consignatario: 1 };
+  let gruposColor = [];
+  const colorDeGrupo = c => (gruposColor.find(g => g.valores.includes(valorGrupo(c, colorPatio))) || {}).color || OTROS_COLOR;
+
   const dibujarPatio = () => {
+    gruposColor = CAMPO_COLOR[colorPatio] ? agrupar(carros, colorPatio) : [];
     const barraControles = h("div", { class: "tarjeta patio-barra no-imprimir" },
       h("div", { class: "patio-grupo" },
         h("span", {}, "Colorear por:"),
-        [["estado", "Estado"], ["destino", "Destino"], ["peligro", "Peligrosos"], ["estadia", "Estadía"]].map(([id, t]) =>
+        [["estado", "Estado"], ["destino", "Destino"], ["mercancia", "Mercancía"], ["tipo", "Tipo"], ["consignatario", "Consignatario"], ["peligro", "Peligrosos"], ["estadia", "Estadía"]].map(([id, t]) =>
           h("button", { type: "button", class: "pildora" + (colorPatio === id ? " activa" : ""),
             onclick: () => { colorPatio = id; dibujarPatio(); } }, t))),
       h("div", { class: "patio-grupo" },
@@ -459,7 +471,9 @@ async function pintarPatio(turno) {
           class: ["pildora", fp.clase, filtroPatio === fp.id ? "activa" : ""].filter(Boolean).join(" "),
           onclick: () => { filtroPatio = fp.id; dibujarPatio(); },
         }, fp.label, " ", h("span", { class: "cuenta tabular" }, String(n)));
-      }));
+      }),
+      h("button", { type: "button", class: "pildora", title: "Pasa al portapapeles los carros del filtro actual",
+        onclick: () => alPortapapeles(carros.filter(fpActivo.fn).map(c => c.id)) }, "📋 Estos al portapapeles"));
 
     const fpActivo = filtrosRapidos.find(f => f.id === filtroPatio) || filtrosRapidos[0];
     const E = escalaPatio;
@@ -483,7 +497,11 @@ async function pintarPatio(turno) {
           onclick: () => abrirCajonCarro(c.id),
           onkeydown: ev => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); abrirCajonCarro(c.id); } },
         },
-        h("rect", { class: "cuerpo", x: x + 2, y: 4, width: w - 4, height: 30, rx: 5 }),
+        (() => {                                   // el color de la paleta va por CSSOM: la política de seguridad no admite style="…"
+          const r = h("rect", { class: "cuerpo", x: x + 2, y: 4, width: w - 4, height: 30, rx: 5 });
+          if (CAMPO_COLOR[colorPatio]) r.style.fill = colorDeGrupo(c);
+          return r;
+        })(),
         (c.estadia_dias ?? 0) >= 4 ? h("rect", { class: "borde-estadia", x: x + 2, y: 4, width: w - 4, height: 30, rx: 5 }) : null,
         w >= 54 ? h("text", { class: "marca-mini", x: x + w / 2, y: 14, "text-anchor": "middle" }, c.inicial) : null,
         h("text", { class: "num", x: x + w / 2, y: w >= 54 ? 27 : 23, "text-anchor": "middle" }, c.numero + (marcas ? " " + marcas : "")),
@@ -541,7 +559,8 @@ async function pintarPatio(turno) {
           ...figuras)));
     });
 
-    const leyendaItems = colorPatio === "destino"
+    const leyendaItems = CAMPO_COLOR[colorPatio] ? gruposColor.map(g => [g.color, `${g.valor} (${g.n})`])
+      : colorPatio === "destino"
       ? [...destinos.map(dest => [DEST_COLORES[destMapa.get(dest)], dest]), ["#6b7785", "Sin destino"]]
       : colorPatio === "peligro"
         ? [["#c43b24", "Material peligroso (☣)"], ["#1d5f99", "Cargado normal"], ["#5f6f7e", "Vacío"]]
@@ -575,7 +594,7 @@ async function arrancar() {
   $("#acceso").hidden = true; $("#app").hidden = false;
   reiniciarChat();
   $("#quien").textContent = `${menu.usuario} · ${menu.rol}`; $("#ferro").textContent = menu.ferrocarril;
-  pintarMenu(); pintarOpciones();
+  pintarMenu(); pintarOpciones(); marcarPortapapeles();
   if (typeof pintarPractica === "function") pintarPractica();
   modulo = menu.modulos[0]; vista = null; filtros = {};
   await pintar();
@@ -595,6 +614,7 @@ $("#acceso").onsubmit = async e => {
 };
 $("#salir").onclick = async () => { await api("salir", {}); location.reload(); };
 $("#clave").onclick = () => verAcceso();
+$("#portapapeles-btn").onclick = () => verPortapapeles();
 conectarAyuda();
 document.addEventListener("keydown", e => {
   if (e.key === "/" && !/INPUT|TEXTAREA|SELECT/.test(e.target.tagName) && !document.querySelector("dialog[open]") && $("#buscar")) {

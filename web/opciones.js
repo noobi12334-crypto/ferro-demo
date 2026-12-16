@@ -9,7 +9,8 @@ const MENU_NUM = [
         [3, "Simular movimiento", OA("patio.simular")], [4, "Programar movimiento", OA("patio.programar")], [5, "Movimientos", OV("patio.movimientos")]]],
       ["Seguimiento", [[6, "Inventario en línea", OV("patio.inventario")], [7, "Historial de un carro", OV("patio.historial")],
         [8, "Carros por estación y vía", OV("reportes.vias")], [9, "Carros por tipo", OV("reportes.tipos")],
-        [10, "Permanencia y horas sin movimiento", OV("reportes.permanencia")], [11, "Dar de alta un carro", OA("patio.alta_carro")]]],
+        [10, "Permanencia y horas sin movimiento", OV("reportes.permanencia")], [11, "Dar de alta un carro", OA("patio.alta_carro")],
+        [12, "Lista de carros (columnas, marcar, exportar)", OV("patio.lista")], [13, "Resumen con gráfica", OV("patio.resumen")]]],
       ["Trenes", [[18, "Armar tren arrastrando carros", OV("trenes.armar")], [19, "Trenes y consists", OV("trenes.trenes")], [20, "Composición", OV("trenes.composicion")],
         [21, "Formar tren de salida (vía completa)", OA("trenes.formar")]]],
       ["Intercambios", [[22, "Resumen de intercambios", OV("reportes.intercambios")], [23, "Tiempo entre recibo y entrega", OV("reportes.puente")]]],
@@ -20,7 +21,7 @@ const MENU_NUM = [
       ["Seguimiento", [[4, "Falta documentación", OV("intermodal.sin_documentos")], [5, "Historial de unidades", OV("intermodal.eventos")]]]]],
     [3, "Gestión de trenes", [
       ["Trenes", [[1, "Trenes y consists", OV("trenes.trenes")], [2, "Composición", OV("trenes.composicion")], [3, "Formar tren de salida (vía completa)", OA("trenes.formar")],
-        [8, "Armar tren arrastrando carros", OV("trenes.armar")]]],
+        [8, "Armar tren arrastrando carros", OV("trenes.armar")], [13, "Recorrido por estaciones", OV("trenes.recorrido")]]],
       ["Locomotoras", [[9, "Locomotoras", OV("trenes.locomotoras")], [10, "Dar de alta una locomotora", OA("trenes.locomotora_alta")],
         [11, "Cambiar estado de una locomotora", OA("trenes.locomotora_estado")], [12, "Límites de longitud y tonelaje", OA("trenes.limites_tren")]]],
       ["Seguridad del tren", [[4, "Hoja de emergencia", OV("trenes.emergencia")], [5, "Materiales peligrosos en línea", OV("reportes.peligrosos")]]],
@@ -83,6 +84,9 @@ const ALIAS_OPCION = {
   "guias.nueva": "crear carta porte bol ebol",
   "reportes.permanencia": "dwell time estadia horas sin movimiento",
   "patio.grafico": "esquema patio vias visual yard",
+  "patio.lista": "list view lista carros columnas exportar portapapeles clipboard",
+  "patio.resumen": "summary resumen grafica anillo dona pastel carros por estado mercancia destino",
+  "trenes.recorrido": "map view recorrido estaciones itinerario atraso llegada salida linea de tiempo",
   "red.mapa": "mapa terminales poxila progreso cancun palenque chetumal",
 };
 
@@ -95,7 +99,7 @@ function opcionPermitida(d) {
   if (!m) return false;
   if (d.a) return m.acciones.some(x => x.id === d.a);
   if (d.v === "trenes.armar") return m.acciones.some(x => x.id === "trenes.armar");
-  return id === "grafico" || m.vistas.some(x => x.id === d.v);
+  return ["grafico", "lista", "resumen", "recorrido"].includes(id) || m.vistas.some(x => x.id === d.v);
 }
 function submenus() { return MENU_NUM.flatMap(([, subs]) => subs); }
 function buscarOpcion(codigo) {
@@ -116,7 +120,7 @@ async function irOpcion(sub, it) {
   $("#opciones")?.close();
   $("#paleta")?.close();
   const mod = (d.v || d.a).split(".")[0];
-  await irA(d.a ? { modulo: mod, accion: d.a } : { modulo: mod, vista: { "patio.grafico": "grafico", "trenes.armar": "armar" }[d.v] || d.v });
+  await irA(d.a ? { modulo: mod, accion: d.a } : { modulo: mod, vista: { "patio.grafico": "grafico", "patio.lista": "lista", "patio.resumen": "resumen", "trenes.armar": "armar", "trenes.recorrido": "recorrido" }[d.v] || d.v });
 }
 
 function todasOpcionesPermitidas() {

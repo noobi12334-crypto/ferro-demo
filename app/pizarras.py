@@ -45,14 +45,18 @@ def _local(iso):
         d = d.astimezone()
     return d.strftime("%d/%m %H:%M")
 
-def inicio_turno(con, ahora=None):
-    """Inicio del turno actual en hora local. Turnos en el parámetro «turnos» (por defecto 06:00, 14:00 y 22:00)."""
-    ahora = ahora or datetime.now()
+def horas_turno(con):
+    """Horas de inicio de cada turno [(h, m), ...], del parámetro «turnos» (por defecto 06:00, 14:00 y 22:00)."""
     try:
         horas = sorted({tuple(int(x) for x in t.strip().split(":")) for t in (parametro(con, "turnos") or "06:00,14:00,22:00").split(",")})
-        horas = [h for h in horas if len(h) == 2 and 0 <= h[0] < 24 and 0 <= h[1] < 60] or [(6, 0), (14, 0), (22, 0)]
+        return [h for h in horas if len(h) == 2 and 0 <= h[0] < 24 and 0 <= h[1] < 60] or [(6, 0), (14, 0), (22, 0)]
     except ValueError:
-        horas = [(6, 0), (14, 0), (22, 0)]
+        return [(6, 0), (14, 0), (22, 0)]
+
+def inicio_turno(con, ahora=None):
+    """Inicio del turno actual en hora local."""
+    ahora = ahora or datetime.now()
+    horas = horas_turno(con)
     candidatos = [ahora.replace(hour=h, minute=m, second=0, microsecond=0) - timedelta(days=d) for d in (0, 1) for h, m in horas]
     return max(c for c in candidatos if c <= ahora)
 

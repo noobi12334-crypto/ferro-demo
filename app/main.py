@@ -7,14 +7,14 @@ from urllib.parse import parse_qs, unquote, urlsplit
 
 from . import VERSION, db, nucleo
 from . import patio, comercial, intermodal, edi, reglas, catalogos, utilerias, seguridad, reportes, personal   # registran vistas y acciones
-from . import asistente, alertas, respaldos, red, historial, toneladas, inspeccion, basculas, documentos, simulacion, locomotoras, pizarras
+from . import asistente, alertas, respaldos, red, historial, toneladas, inspeccion, basculas, documentos, simulacion, locomotoras, pizarras, tablero
 from . import ia                    # después de los módulos: lee sus vistas y acciones
 from . import sesiones as ses, certificado
 from .nucleo import ReglaError, ACCIONES, VISTAS, FUENTES, MODULOS, puede, exigir
 
 WEB = Path(__file__).resolve().parent.parent / "web"
 ESTATICOS = {"/": ("index.html", "text/html"), "/index.html": ("index.html", "text/html"),
-             "/app.js": ("app.js", "text/javascript"), "/ayuda.js": ("ayuda.js", "text/javascript"), "/opciones.js": ("opciones.js", "text/javascript"), "/arrastre.js": ("arrastre.js", "text/javascript"), "/drawer.js": ("drawer.js", "text/javascript"), "/documentos.js": ("documentos.js", "text/javascript"), "/edi.js": ("edi.js", "text/javascript"), "/simulacion.js": ("simulacion.js", "text/javascript"), "/seguridad.js": ("seguridad.js", "text/javascript"),
+             "/app.js": ("app.js", "text/javascript"), "/ayuda.js": ("ayuda.js", "text/javascript"), "/opciones.js": ("opciones.js", "text/javascript"), "/arrastre.js": ("arrastre.js", "text/javascript"), "/drawer.js": ("drawer.js", "text/javascript"), "/documentos.js": ("documentos.js", "text/javascript"), "/edi.js": ("edi.js", "text/javascript"), "/simulacion.js": ("simulacion.js", "text/javascript"), "/seguridad.js": ("seguridad.js", "text/javascript"), "/tablero.js": ("tablero.js", "text/javascript"),
              "/pizarra.html": ("pizarra.html", "text/html"), "/pizarra.js": ("pizarra.js", "text/javascript"), "/pizarra.css": ("pizarra.css", "text/css"), "/estilos.css": ("estilos.css", "text/css"),
              "/marca.css": ("marca.css", "text/css"), "/logo.png": ("logo.png", "image/png"),
              "/manifest.json": ("manifest.json", "application/manifest+json"),
@@ -275,6 +275,10 @@ class Aplicacion:
         exigir(u, "edi")
         return edi.detalle(con, int(pet["param"]))
 
+    def tablero(self, con, u, b, pet):
+        exigir(u, "ver")
+        return tablero.calcular(con, u, pet["consulta"], ruta_db=self.ruta_db)
+
     def pizarra(self, con, u, b, pet):
         exigir(u, "ver")
         try:
@@ -292,7 +296,7 @@ class Aplicacion:
 
     def resolver(self, metodo, ruta):
         fijas = {("POST", "/api/entrar"): (self.entrar, True), ("POST", "/api/practica"): (self.practica, False), ("POST", "/api/acceso"): (self.acceso, False), ("POST", "/api/salir"): (self.salir, False),
-                 ("GET", "/api/menu"): (self.menu, False), ("GET", "/api/edi_comparar"): (self.edi_comparar, False), ("GET", "/api/patio"): (self.patio_grafico, False),
+                 ("GET", "/api/menu"): (self.menu, False), ("GET", "/api/tablero"): (self.tablero, False), ("GET", "/api/edi_comparar"): (self.edi_comparar, False), ("GET", "/api/patio"): (self.patio_grafico, False),
                  ("GET", "/api/buscar"): (self.buscar, False),
                  ("GET", "/api/ayuda"): (self.ayuda, False), ("GET", "/api/alertas"): (self.avisos, False), ("POST", "/api/asistente"): (self.preguntar, False),
                  ("POST", "/api/ia"): (self.preguntar_ia, False), ("POST", "/api/ia/reiniciar"): (self.reiniciar_ia, False)}

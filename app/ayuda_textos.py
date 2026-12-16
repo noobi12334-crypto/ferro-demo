@@ -5,8 +5,11 @@ CAMPOS: explicación corta bajo cada casilla de un formulario.
 """
 
 PANTALLAS = {
-    "inicio": {"que": "Desde aquí eliges qué quieres hacer. Arriba ves cómo está el patio en este momento.",
-               "consejos": ["Toca una tarjeta y el programa te lleva al lugar correcto.",
+    "inicio": {"que": "Centro de control: 23 indicadores de carros, trenes, patios, seguridad, EDI y documentos. Toca uno para ver el detalle.",
+               "consejos": ["Toca una tarjeta y el programa te lleva al lugar correcto, con los mismos filtros.",
+                            "«Filtrar tablero» limita por fecha, turno, estación, patio, tipo de unidad, cliente, tren, estado y usuario. Se recuerda en este equipo.",
+                            "Si una tarjeta dice «No usa: Turno», ese número es de lo que hay ahora y no cambia con ese filtro.",
+                            "Cada tarjeta dice de qué tabla sale y la hora del último registro. Se actualiza sola cada minuto.",
                             "Si no sabes dónde está algo, pregúntale al asistente (botón «¿Dudas?»)."]},
     "red": {"que": "Esquema de la red de Tren Maya con cada terminal: cuántos carros tiene, cuáles tienen problemas y qué tan llenas están sus vías.",
             "consejos": ["Toca una terminal del mapa para abrir su patio.", "Naranja = la terminal tiene carros retenidos o en mal orden.",

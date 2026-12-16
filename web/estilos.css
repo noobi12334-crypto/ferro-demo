@@ -687,3 +687,31 @@ body.modo-practica .barra-superior{border-top:6px solid #ffb300}
 .enlace-mfa { display: block; word-break: break-all; font-size: .8rem; margin-top: 6px; user-select: all; }
 .codigos-respaldo { columns: 2; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 1.05rem; list-style: none; padding: 0; }
 .codigos-respaldo li { padding: 4px 0; }
+
+/* Tablero de Inicio */
+.tablero { margin-bottom: 18px; }
+.tablero-estado { display: flex; flex-wrap: wrap; gap: 4px 18px; font-size: .82rem; color: var(--suave); background: var(--panel);
+  border: 1px solid var(--borde); border-radius: 10px; padding: 8px 12px; margin-bottom: 10px; }
+.tablero-estado b { color: var(--texto); }
+.tablero-grupo h2 { font-size: .95rem; margin: 14px 0 6px; }
+.indicadores { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; }
+.indicador { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left; padding: 10px 12px;
+  background: var(--panel); border: 1px solid var(--borde); border-left: 4px solid var(--ok); border-radius: 10px; color: var(--texto);
+  font: inherit; min-height: 112px; }
+button.indicador { cursor: pointer; }
+button.indicador:hover { border-color: var(--acento); }
+.indicador.aviso { border-left-color: var(--alerta); }
+.indicador.alerta { border-left-color: var(--peligro); background: var(--peligro-fondo); }
+.indicador.sin-acceso { opacity: .8; }
+.ind-titulo { font-size: .82rem; font-weight: 600; color: var(--suave); }
+.ind-valor { font-size: 1.7rem; line-height: 1.1; }
+.indicador.aviso .ind-valor { color: var(--alerta); }
+.indicador.alerta .ind-valor { color: var(--peligro); }
+.ind-detalle { font-size: .8rem; }
+.ind-origen, .ind-no-usa { font-size: .7rem; color: var(--suave); margin-top: auto; }
+.ind-no-usa { margin-top: 0; color: var(--alerta); }
+#filtros label.filtro-activo select, #filtros label.filtro-activo input { border-color: var(--acento); box-shadow: 0 0 0 2px var(--ok-fondo); }
+.filtros-tablero { flex: 1 1 100%; }
+.filtros-tablero summary { cursor: pointer; font-weight: 600; padding: 4px 0; }
+.filtros-tablero-campos { display: flex; flex-wrap: wrap; gap: 8px 12px; margin-top: 8px; }
+.filtros-tablero-campos select, .filtros-tablero-campos input { max-width: 15em; }

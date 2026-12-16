@@ -34,6 +34,45 @@ el Administrador puede hacer una copia en ese momento o restaurar una anterior; 
 los datos actuales. Las copias quedan en la misma computadora: para protegerse de una falla del disco, copia la carpeta
 `respaldos` a otro lugar de vez en cuando.
 
+## Tablero de Inicio (centro de control)
+
+La pantalla de Inicio muestra **23 indicadores**, en seis grupos:
+- **Carros:** total, cargados, vacíos, disponibles, restringidos y en mantenimiento.
+- **Trenes y locomotoras:** locomotoras disponibles, trenes activos, programados, recibidos y entregados, e
+  intercambios.
+- **Patios y servicio:** ocupación de patios, disponibilidad de vías, movimientos pendientes y solicitudes de servicio.
+- **Seguridad:** incidencias y alertas de seguridad.
+- **Mensajes EDI:** pendientes, procesados y rechazados.
+- **Documentación y capacitación:** estado de la documentación y avance de la autocapacitación.
+
+**Cada tarjeta:**
+- abre su pantalla con los mismos filtros;
+- dice de qué tabla sale y la hora del último registro;
+- trae su definición al pasar el ratón.
+
+Arriba se indica el periodo, la hora del cálculo, el origen (la base local) y el estado de sincronización. No hay
+conexión con RC2, Railinc ni UMLER, y el tablero lo dice. El tablero se actualiza solo cada minuto.
+
+**Filtros** («Filtrar tablero»; se recuerdan en ese equipo):
+- fecha;
+- turno (según el parámetro `turnos`; el de noche cruza la medianoche);
+- estación;
+- patio (tipo de vía);
+- tipo de unidad;
+- cliente;
+- tren;
+- estado operativo;
+- usuario: solo Jefe de Patio y Administrador.
+
+**Límites de los datos:**
+- Los conteos de lo que hay **ahora** (carros, trenes activos, vías, pendientes) no usan la fecha ni el turno, porque
+  la base no guarda su historia. Si un filtro activo no aplica a una tarjeta, la tarjeta dice «No usa: …» en vez de
+  ignorarlo en silencio.
+- **Incidencias operativas** = inspecciones con falla más pesajes con sobrepeso en el periodo. No hay otro registro
+  de incidencias.
+- **Avance de la autocapacitación** = ejercicios completados en el simulador. Lee las bases de práctica sin
+  modificarlas, porque el módulo de cursos todavía no existe.
+
 ## Alertas en el Inicio
 
 El Inicio muestra lo que requiere atención, según el puesto: habilitaciones vencidas o por vencer (Jefe de Patio y

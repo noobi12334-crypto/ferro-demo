@@ -68,7 +68,7 @@ El sistema registra 57 pantallas y 133 operaciones. Por área:
 
 - **EDI.** Solo valida 417 y 418. Faltan el 404, el 322 y el 214, el editor de tres paneles, los estados del
   §10 del prompt (pendiente de autorización, conciliado…) y la comparación de mensajes.
-- **Tablero.** Le faltan los filtros por turno, usuario, cliente y tren, y la hora y el origen de cada dato.
+- ~~Tablero.~~ Hecho: 23 indicadores con 9 filtros, origen y hora de cada dato, y estado de sincronización.
 - **Documentos.** Solo hay impresión y CSV. Faltan folios, versiones, firmas, PDF y Word, y plantillas
   institucionales (OD-14, solicitudes, confronta).
 - ~~Locomotoras.~~ Hecho: catálogo, asignación a trenes y totales de toneladas, metros y HP/t.
@@ -79,7 +79,7 @@ El sistema registra 57 pantallas y 133 operaciones. Por área:
 
 | # | Módulo | Estado |
 |---|---|---|
-| 01 | Inicio y centro de control | Parcial (tablero nuevo; faltan filtros, frescura de datos y KPI de EDI) |
+| 01 | Inicio y centro de control | Hecho (23 indicadores, 9 filtros, origen y hora del dato; sin historia de inventario por fecha) |
 | 02 | Mesa de Carros | Mayormente hecho (falta OD-14 y solicitudes de equipo vacío como documento) |
 | 03 | Operaciones de Patio | Hecho, con vista gráfica; falta el **editor** de patios (cambios de vía, espuelas) |
 | 04 | Operaciones de Camino | Parcial (con locomotoras, tonelaje y longitud; faltan horarios y estaciones intermedias) |
@@ -148,7 +148,7 @@ Pendiente del MVP:
 
 1. ~~Administración documental: folios, plantillas, versiones y PDF.~~ Hecho.
 2. ~~Centro EDI: editor de tres paneles con estados completos.~~ Hecho. Falta validar el contenido de 404, 322 y 214 (requiere sus guías).
-3. **Filtros y frescura de datos del tablero.**
+3. ~~Filtros y frescura de datos del tablero.~~ Hecho.
 
 ## 9. Dependencias externas
 
@@ -186,7 +186,7 @@ Las duraciones son en semanas de una persona desarrolladora, con revisión de la
 | C ★ | Centro EDI: editor de 3 paneles y estados completos — **hecho** | 4 | A | Editor EDI | Original intacto; recepción, validación y autorización por separado |
 | D | Lectura de 404, 322 y 214 | 3 | C y guías de socios | Validadores | Pasa archivos de ejemplo de cada socio |
 | E | Locomotoras, peso y longitud del tren — **hecho** | 2 | A | Tren con locomotoras | El consist calcula toneladas y metros |
-| F | Tablero con filtros y frescura | 2 | A | Centro de control | Cada indicador abre su detalle y muestra la hora del dato |
+| F | Tablero con filtros y frescura — **hecho** | 2 | A | Centro de control | Cada indicador abre su detalle y muestra la hora del dato |
 | G | Pizarras operativas — **hecho** (falta prueba física a 4 m) | 2 | F | Pizarras 1080p y 4K | Rotación y legibles a 4 m |
 | H ★ | Simulador con base separada — **hecho** | 3 | B, C, E | Modo entrenamiento | Imposible escribir en la base real desde el simulador |
 | I | Autocapacitación (cursos, exámenes, QR) | 4 | H | Módulo Capacitación | Resultados por persona y por grupo |

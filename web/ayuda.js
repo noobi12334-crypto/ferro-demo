@@ -84,23 +84,20 @@ async function irA(d) {
 
 /* ---------- pantalla de inicio ---------- */
 async function pintarInicio(turno) {
-  const [d, a, patioInfo] = await Promise.all([
-    api("vista/patio.inventario"),
+  const [t, a, patioInfo] = await Promise.all([
+    datosTablero(),
     api("alertas").catch(() => ({ alertas: [] })),
     api("patio").catch(() => ({ estaciones: [] })),
   ]);
   if (turno !== pintado) return;
-  $("#resumen").replaceChildren(...d.resumen.map(([n, v]) => h("button", {
-    class: "tarjeta dato" + (v && ["Mal orden", "Con retención"].includes(n) ? " atencion" : ""),
-    onclick: () => irA(n === "Con retención" ? { modulo: "retenciones", vista: "retenciones.activas" }
-      : n === "Mal orden" ? { modulo: "patio", vista: "patio.inventario" }
-      : { modulo: "patio", vista: "grafico" }),
-  }, h("b", { class: "tabular" }, String(v)), n)));
+  $("#filtros").replaceChildren(...barraFiltrosTablero(t));
+  programarTablero(turno);
 
   const ests = patioInfo?.estaciones || [];
   const tienePatio = menu.modulos.some(m => m.id === "patio");
 
   $("#contenido").replaceChildren(
+    seccionTablero(t),
     a.alertas.length ? h("section", { class: "alertas", "aria-label": "Requiere atención" }, h("h2", {}, "Requiere atención en este turno"),
       a.alertas.map(x => h("button", { class: "alerta " + x.nivel, onclick: () => irA(x.ir) },
         h("span", { class: "punto", "aria-hidden": "true" }),

@@ -2,7 +2,7 @@
 import json
 from datetime import datetime, timezone
 from .nucleo import (C, ReglaError, accion, actualizar, ahora, exigir, filas, fuente, hoy, insertar, si, una, vista)
-from . import peligrosos, reglas
+from . import modelos_carro, peligrosos, reglas
 
 RETENCIONES_DE_SEGURIDAD = {"mal_orden", "peligroso", "peso", "embargo", "aduana"}
 
@@ -294,18 +294,27 @@ def liberacion(con, u, d):
     evento(con, u, c["id"], "liberacion", via["id"], via["id"], cliente_id=via["cliente_id"], fecha=fe)
 
 @accion("patio", "alta_carro", "Dar de alta un carro", "maestros",
-        [C("inicial", "Inicial", req=True), C("numero", "Número", req=True), C("tipo", "Tipo", req=True),
-         C("tipo_aar", "Tipo AAR"), C("longitud_m", "Longitud (m)", "numero", True), C("tara_kg", "Tara (kg)", "entero"),
-         C("capacidad_kg", "Capacidad (kg)", "entero"), C("via_id", "Vía", "entero", True, "vias")])
+        [C("inicial", "Inicial", req=True), C("numero", "Número", req=True),
+         C("modelo_id", "Modelo (llena tipo, medidas, tara y capacidad)", "entero", opciones="modelos_carro"),
+         C("tipo", "Tipo", opciones=[("furgon", "Furgón"), ("gondola", "Góndola"), ("tolva", "Tolva"), ("tanque", "Carrotanque"), ("plataforma", "Plataforma")]),
+         C("tipo_aar", "Tipo AAR"), C("longitud_m", "Longitud (m)", "numero"), C("tara_kg", "Tara (kg)", "entero"),
+         C("capacidad_kg", "Capacidad (kg)", "entero"), C("via_id", "Vía", "entero", True, "vias")],
+        "Elige el modelo y se llenan los datos de referencia; corrige con la placa del carro lo que no coincida.")
 def alta_carro(con, u, d):
+    from .modelos_carro import completar_alta
     d["inicial"] = d["inicial"].upper()
     validar_marca(d["inicial"], d["numero"])
     if buscar_carro(con, d["inicial"], d["numero"]):
         raise ReglaError("Ese carro ya existe.")
+    del_modelo = completar_alta(con, d)
     via = una(con, "SELECT * FROM via WHERE id=?", d["via_id"], error="Vía inexistente.")
     cabe(con, {"id": 0, "longitud_m": d["longitud_m"]}, via)
-    cid = insertar(con, "carro", {**d, "posicion": siguiente_posicion(con, via["id"]), "llegada": ahora()})
+    cid = insertar(con, "carro", {**{k: v for k, v in d.items() if v not in (None, "")}, "posicion": siguiente_posicion(con, via["id"]), "llegada": ahora()})
     evento(con, u, cid, "alta", None, via["id"])
+    nombres = {"tipo": "tipo", "tipo_aar": "AAR", "longitud_m": "longitud", "tara_kg": "tara", "capacidad_kg": "capacidad"}
+    return {"mensaje": f"Carro {d['inicial']} {d['numero']} dado de alta en la vía {via['codigo']}." +
+            (f" Del modelo se tomó: {', '.join(nombres[x] for x in del_modelo)} (dato de referencia; verifica la placa)." if del_modelo
+             else " Con modelo asignado: si usaste sus datos de referencia, confírmalos con la placa." if d.get("modelo_id") else "")}
 
 def validar_marca(inicial, numero):
     if not (1 <= len(inicial) <= 4 and inicial.isalpha()):
@@ -594,6 +603,7 @@ def detalle_carro(con, ident):
         "carro": {
             "id": c["id"], "inicial": c["inicial"], "numero": c["numero"], "tipo": c["tipo"], "tipo_aar": c["tipo_aar"] or "",
             "longitud_m": c["longitud_m"], "tara_kg": c["tara_kg"], "capacidad_kg": c["capacidad_kg"],
+            "documentacion": modelos_carro.documentacion(con, c),
             "cargado": bool(c["cargado"]), "mal_orden": bool(c["mal_orden"]), "restriccion": c["restriccion"] or "",
             "inspeccion_pendiente": bool(c["inspeccion_pendiente"]), "en_linea": bool(c["en_linea"]),
             "via_id": c["via_id"], "via": via["codigo"] if via else "", "via_nombre": via["nombre"] if via else "",

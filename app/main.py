@@ -7,7 +7,7 @@ from urllib.parse import parse_qs, unquote, urlsplit
 
 from . import VERSION, db, nucleo
 from . import patio, comercial, intermodal, edi, reglas, catalogos, utilerias, seguridad, reportes, personal   # registran vistas y acciones
-from . import asistente, alertas, respaldos, red, historial, toneladas, inspeccion, basculas, documentos, simulacion, locomotoras, pizarras, tablero, equipo, recorrido
+from . import asistente, alertas, respaldos, red, historial, toneladas, inspeccion, basculas, documentos, simulacion, locomotoras, pizarras, tablero, equipo, recorrido, modelos_carro
 from . import ia                    # después de los módulos: lee sus vistas y acciones
 from . import sesiones as ses, certificado
 from .nucleo import ReglaError, ACCIONES, VISTAS, FUENTES, MODULOS, puede, exigir
@@ -98,7 +98,7 @@ class Aplicacion:
         mods = []
         for mid, titulo in MODULOS:
             vistas = [{"id": k, "titulo": v["titulo"], "filtros": [_campo(con, c) for c in v["filtros"]], "nota": v["nota"],
-                       "fila": [f for f in v["fila"] if f[0] in ("ver_edi", "ver_doc", "ver_pizarra") or puede(u, ACCIONES[f[0]]["permiso"])]}
+                       "fila": [f for f in v["fila"] if f[0] in ("ver_edi", "ver_doc", "ver_pizarra", "ver_modelo") or puede(u, ACCIONES[f[0]]["permiso"])]}
                       for k, v in VISTAS.items() if v["modulo"] == mid and puede(u, v["permiso"])]
             accs = [{"id": k, "titulo": a["titulo"], "vista": k.split(".", 1)[1]} for k, a in ACCIONES.items()
                     if a["modulo"] == mid and not a["oculta"] and puede(u, a["permiso"])]
@@ -289,6 +289,12 @@ class Aplicacion:
             raise ReglaError("Estación no válida.", 400)
         return equipo.datos(con, int(e) if e else None)
 
+    def modelos_carro(self, con, u, b, pet):
+        exigir(u, "ver")
+        sql = "SELECT * FROM modelo_carro" + ("" if pet["consulta"].get("todos") else " WHERE activo=1") + " ORDER BY tipo, nombre"
+        return {"modelos": [modelos_carro.ficha_modelo(m) for m in con.execute(sql)], "guias": modelos_carro.GUIAS,
+                "tipos": modelos_carro.TIPOS, "referencia": modelos_carro.REFERENCIA}
+
     def recorrido(self, con, u, b, pet):
         exigir(u, "ver")
         q = pet["consulta"]
@@ -315,7 +321,7 @@ class Aplicacion:
 
     def resolver(self, metodo, ruta):
         fijas = {("POST", "/api/entrar"): (self.entrar, True), ("POST", "/api/practica"): (self.practica, False), ("POST", "/api/acceso"): (self.acceso, False), ("POST", "/api/salir"): (self.salir, False),
-                 ("GET", "/api/menu"): (self.menu, False), ("GET", "/api/tablero"): (self.tablero, False), ("GET", "/api/carros"): (self.carros, False), ("GET", "/api/recorrido"): (self.recorrido, False), ("GET", "/api/edi_comparar"): (self.edi_comparar, False), ("GET", "/api/patio"): (self.patio_grafico, False),
+                 ("GET", "/api/menu"): (self.menu, False), ("GET", "/api/tablero"): (self.tablero, False), ("GET", "/api/carros"): (self.carros, False), ("GET", "/api/recorrido"): (self.recorrido, False), ("GET", "/api/modelos_carro"): (self.modelos_carro, False), ("GET", "/api/edi_comparar"): (self.edi_comparar, False), ("GET", "/api/patio"): (self.patio_grafico, False),
                  ("GET", "/api/buscar"): (self.buscar, False),
                  ("GET", "/api/ayuda"): (self.ayuda, False), ("GET", "/api/alertas"): (self.avisos, False), ("POST", "/api/asistente"): (self.preguntar, False),
                  ("POST", "/api/ia"): (self.preguntar_ia, False), ("POST", "/api/ia/reiniciar"): (self.reiniciar_ia, False)}

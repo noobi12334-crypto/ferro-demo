@@ -287,6 +287,31 @@ la hora real de llegada y salida, el atraso y dónde va.
   autoriza la circulación.
 - La tolerancia de atraso es el parámetro `tolerancia_atraso_min` (15 minutos si no se captura).
 
+## Modelos de carro y documentación por tipo
+
+En «Patio y Mesa de Carros» → **Modelos de carro** hay 9 modelos de referencia tomados de las presentaciones de
+capacitación de la Coordinación General de Operación Ferroviaria de Carga:
+
+| Tipo | Modelos |
+|---|---|
+| Góndola | Ferromex y FreightCar America |
+| Tolva | Cementera y granelera |
+| Furgón | 50 y 60 |
+| Carrotanque | DOT-117J100W |
+| Plataforma | Articulada de 3 y de 5 módulos |
+
+Son **datos de referencia**: la placa y el estencilado de cada carro mandan.
+
+**Alta de carro:** al elegir el modelo se llenan el tipo, el AAR, la longitud, la tara y la capacidad, resaltados para
+revisarlos. Lo que la persona escribe nunca se sustituye. Si el modelo no trae algún dato (las plataformas no traen
+largo ni tara), se pide.
+
+**Ficha del carro:** muestra el modelo y la guía de su tipo: qué transporta, variantes, carga y descarga,
+componentes, qué revisar al inspeccionar y estencilado (por ejemplo, cómo se lee la marca DOT 117 J 100 W).
+
+**Mantenimiento de los modelos:** el administrador crea, edita y quita modelos. Un modelo que usa algún carro se
+retira en vez de borrarse. Los modelos de referencia se cargan una sola vez: si se borran no vuelven.
+
 ## Pizarras operativas (monitores)
 
 En «Pizarras operativas» (opciones `7.12` a `7.14`) hay pizarras guardadas para los monitores de oficina y patio. Las

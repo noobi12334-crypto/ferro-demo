@@ -782,3 +782,11 @@ tr.seleccionada td { background: var(--ok-fondo); }
 .recorrido-hora.tarde { fill: var(--peligro); font-weight: 700; }
 .recorrido-actual { font-size: 11px; font-weight: 700; fill: var(--acento); }
 .recorrido-carros { margin-top: 6px; }
+
+/* Modelos de carro y guía del tipo */
+.alta-modelo { grid-column: 1 / -1; font-size: .85rem; background: var(--ok-fondo); border-radius: 8px; padding: 6px 10px; }
+.alta-modelo:empty { display: none; }
+input.de-modelo, select.de-modelo { border-color: var(--acento); background: var(--ok-fondo); }
+details.guia-tipo { margin: 4px 0; }
+details.guia-tipo summary { cursor: pointer; font-weight: 600; }
+details.guia-tipo ul { margin: 4px 0 6px; padding-left: 20px; }

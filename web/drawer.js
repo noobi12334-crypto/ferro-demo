@@ -105,6 +105,7 @@ async function abrirCajonCarro(ident, silencioso = false) {
           tieneAccion("retenciones.liberar") ? h("button", { type: "button", onclick: () => abrir("retenciones.liberar", { id: r.id }) }, "Liberar") : null),
         h("div", {}, r.motivo),
         h("small", { class: "pista" }, `${r.impide_salida ? "Impide salida" : "Informativa"} · desde ${r.desde}`)))) : null,
+    seccionDocumentacion(c),
     botones.length ? h("section", { class: "cajon-bloque" },
       h("h3", {}, "Acciones sobre este carro"),
       h("div", { class: "cajon-acciones" }, ...botones)) : null,

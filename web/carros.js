@@ -398,3 +398,85 @@ function lineaRecorrido(p, s, tol) {
   return h("div", { class: "recorrido-linea" }, h("svg", { width: ancho, height: Y + 90, role: "img",
     "aria-label": "Recorrido: " + p.map(q => q.codigo).join(" a ") + (s.actual ? `. Último paso: ${s.actual}` : "") }, ...partes));
 }
+
+/* ---------- modelos de carro: ficha técnica y alta con datos sugeridos ---------- */
+let cacheModelos = null;
+async function datosModelos(todos = false) {
+  if (!todos && cacheModelos) return cacheModelos;
+  const d = await api("modelos_carro" + (todos ? "?todos=1" : ""));
+  if (!todos) cacheModelos = d;
+  return d;
+}
+
+const SECCIONES_GUIA = [["mercancias", "Qué transporta"], ["variantes", "Variantes"], ["descarga", "Carga y descarga"],
+  ["componentes", "Componentes"], ["inspeccion", "Qué revisar al inspeccionar"], ["estencilado", "Estencilado e identificación"]];
+
+function bloqueGuia(guia, abiertoInspeccion = true) {
+  return [h("p", {}, guia.que_es),
+    ...SECCIONES_GUIA.filter(([k]) => guia[k]?.length).map(([k, t]) => h("details", { class: "guia-tipo", open: k === "inspeccion" && abiertoInspeccion ? "" : null },
+      h("summary", {}, t), h("ul", {}, guia[k].map(x => h("li", {}, x)))))];
+}
+function tablaMedidas(m) {
+  return h("div", { class: "cajon-datos" }, m.medidas.map(([k, v]) => h("div", {}, h("span", {}, k), h("b", { class: "tabular" }, String(v)))));
+}
+
+async function verModelo(id) {
+  let d;
+  try { d = await datosModelos(true); } catch (e) { return avisar(e.message, true); }
+  const m = d.modelos.find(x => x.id === id);
+  if (!m) return avisar("Ese modelo ya no existe.", true);
+  const form = $("#formulario");
+  form.onsubmit = ev => ev.preventDefault();
+  form.replaceChildren(h("h2", {}, `${m.nombre} (${m.codigo})`),
+    h("p", { class: "resultado" }, m.nota || d.referencia), tablaMedidas(m),
+    m.fuente ? h("p", { class: "nota" }, "Fuente: " + m.fuente) : null,
+    d.guias[m.tipo] ? h("section", { class: "cajon-bloque" }, h("h3", {}, `Guía del tipo: ${m.tipo_nombre}`), ...bloqueGuia(d.guias[m.tipo])) : null,
+    h("div", { class: "fila fin" },
+      tieneAccion("patio.alta_carro") && m.activo ? h("button", { type: "button", class: "principal", onclick: () => abrir("patio.alta_carro", {}, { modelo_id: m.id }) }, "Dar de alta un carro de este modelo") : null,
+      h("button", { type: "button", onclick: () => print() }, "Imprimir"),
+      h("button", { type: "button", onclick: () => $("#dialogo").close() }, "Cerrar")));
+  if (!$("#dialogo").open) $("#dialogo").showModal();
+}
+
+/* Al elegir el modelo en el alta se llenan tipo, AAR, longitud, tara y capacidad. Lo que la persona ya escribió no se toca. */
+async function prepararAltaCarro(form) {
+  const sel = form.elements.modelo_id;
+  if (!sel) return;
+  let d;
+  try { d = await datosModelos(); } catch { return; }
+  const caja = h("div", { class: "alta-modelo", role: "status" });
+  sel.closest("label").after(caja);
+  const campos = { tipo: "tipo", tipo_aar: "tipo_aar", longitud_m: "longitud_m", tara_kg: "tara_kg", capacidad_kg: "capacidad_kg" };
+  const puestos = new Map();                  // lo que llenó el modelo (para poder cambiarlo si se cambia de modelo)
+  const aplicar = () => {
+    const m = d.modelos.find(x => String(x.id) === sel.value);
+    for (const [campo, clave] of Object.entries(campos)) {
+      const el = form.elements[campo];
+      if (!el) continue;
+      const nuevo = m && m[clave] != null && m[clave] !== "" ? String(m[clave]) : "";
+      if (el.value === "" || puestos.get(campo) === el.value) {
+        el.value = nuevo;
+        if (nuevo) puestos.set(campo, nuevo); else puestos.delete(campo);
+        el.classList.toggle("de-modelo", !!nuevo);
+      }
+    }
+    caja.replaceChildren(...(m ? [h("b", {}, m.nombre), " · ", m.medidas.filter(([, v]) => v !== "—").slice(0, 5).map(([k, v]) => `${k}: ${v}`).join(" · "),
+      h("small", { class: "pista" }, " Lo resaltado viene del modelo (dato de referencia). Corrígelo con la placa del carro si no coincide."),
+      !m.longitud_m ? h("small", { class: "mal" }, " Este modelo no trae longitud: captúrala.") : null].filter(Boolean) : []));
+  };
+  sel.addEventListener("change", aplicar);
+  Object.keys(campos).forEach(c => form.elements[c]?.addEventListener("input", e => { e.target.classList.remove("de-modelo"); puestos.delete(c); }));
+  if (sel.value) aplicar();
+}
+
+/* Sección de la ficha del carro con su modelo y la guía del tipo. */
+function seccionDocumentacion(c) {
+  const doc = c.documentacion;
+  if (!doc) return null;
+  return h("section", { class: "cajon-bloque" },
+    h("h3", {}, `Documentación del tipo: ${doc.tipo_nombre}`),
+    doc.modelo ? [h("p", {}, h("b", {}, "Modelo: "), `${doc.modelo.nombre} (${doc.modelo.codigo})`), tablaMedidas(doc.modelo),
+      h("small", { class: "pista" }, doc.modelo.nota)]
+      : h("p", { class: "nota" }, "Este carro no tiene modelo asignado; la guía es la general del tipo."),
+    doc.guia ? bloqueGuia(doc.guia, false) : null);
+}

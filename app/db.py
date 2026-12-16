@@ -163,6 +163,9 @@ CREATE TABLE IF NOT EXISTS pizarra(id INTEGER PRIMARY KEY, nombre TEXT NOT NULL,
   paneles TEXT NOT NULL, por_pantalla INTEGER NOT NULL DEFAULT 4, rotacion_seg INTEGER NOT NULL DEFAULT 20, texto TEXT NOT NULL DEFAULT 'grande',
   resolucion TEXT NOT NULL DEFAULT 'auto', actualizar_seg INTEGER NOT NULL DEFAULT 60, tema TEXT NOT NULL DEFAULT 'institucional',
   activa INTEGER NOT NULL DEFAULT 1, creada_por TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS modelo_carro(id INTEGER PRIMARY KEY, codigo TEXT UNIQUE NOT NULL, tipo TEXT NOT NULL, nombre TEXT NOT NULL,
+  tipo_aar TEXT, longitud_m REAL, ancho_m REAL, alto_m REAL, tara_kg INTEGER, capacidad_kg INTEGER, datos TEXT NOT NULL DEFAULT '{}',
+  fuente TEXT, nota TEXT, activo INTEGER NOT NULL DEFAULT 1, creado_por TEXT, creado_en TEXT);
 CREATE TABLE IF NOT EXISTS tren_parada(id INTEGER PRIMARY KEY, tren_id INTEGER NOT NULL REFERENCES tren(id), orden INTEGER NOT NULL,
   estacion_id INTEGER NOT NULL REFERENCES estacion(id), llegada_prog TEXT, salida_prog TEXT, llegada_real TEXT, salida_real TEXT,
   registrado_por TEXT, UNIQUE(tren_id, orden));
@@ -193,6 +196,7 @@ COLUMNAS_RED = {
                     ("enviado_en", "TEXT"), ("canal", "TEXT"), ("conciliado_por", "TEXT"), ("conciliado_en", "TEXT"),
                     ("conciliacion_nota", "TEXT"), ("deriva_de", "INTEGER REFERENCES mensaje_edi(id)"), ("motivo", "TEXT")],
     "tren": [("recibido_en", "TEXT"), ("despachado_en", "TEXT")],
+    "carro": [("modelo_id", "INTEGER REFERENCES modelo_carro(id)")],
     "usuario": [("mfa_secreto", "TEXT"), ("mfa_pendiente", "TEXT"), ("mfa_ultimo", "INTEGER"), ("mfa_respaldo", "TEXT")],
     "mercancia": [("onu", "TEXT"), ("nombre_envio", "TEXT"), ("clase", "TEXT"), ("riesgo_secundario", "TEXT"),
                   ("grupo_embalaje", "TEXT"), ("gre", "TEXT")],
@@ -226,6 +230,8 @@ def preparar_red(con):
         con.execute("""INSERT INTO pizarra(nombre, paneles, por_pantalla, creada_por)
                        VALUES ('Trenes e intercambios', ?, 3, 'sistema')""",
                     (_json.dumps(["trenes_programados", "trenes_pendientes", "trenes_recibidos", "intercambios", "edi", "alertas"]),))
+    from .modelos_carro import sembrar                              # modelos de referencia de los materiales de capacitación
+    sembrar(con)
 
 def inicializar(con, clave_demo):
     if con.execute("SELECT 1 FROM sqlite_master WHERE name='usuario'").fetchone():

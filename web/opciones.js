@@ -45,7 +45,9 @@ const MENU_NUM = [
         [4, "Resumen por tipo de carro", OV("reportes.tipos")], [5, "Permanencia y horas sin movimiento", OV("reportes.permanencia")]]],
       ["Tráfico", [[6, "Guías por origen y destino", OV("reportes.trafico")], [7, "Resumen de intercambios", OV("reportes.intercambios")],
         [8, "Tiempo entre recibo y entrega", OV("reportes.puente")], [9, "Toneladas-kilómetro", OV("reportes.toneladas_km")]]],
-      ["Seguridad", [[10, "Mal orden y liberaciones", OV("reportes.mal_orden")], [11, "Materiales peligrosos en línea", OV("reportes.peligrosos")]]]]]]],
+      ["Seguridad", [[10, "Mal orden y liberaciones", OV("reportes.mal_orden")], [11, "Materiales peligrosos en línea", OV("reportes.peligrosos")]]],
+      ["Pizarras", [[12, "Pizarras para monitores", OV("pizarra.pizarras")], [13, "Indicadores de cumplimiento", OV("pizarra.indicadores")],
+        [14, "Nueva pizarra", OA("pizarra.nueva")]]]]]]],
   ["Facturación", [
     [8, "Documentos y cobros", [
       ["Guías", [[1, "Guías / eBOL", OV("guias.guias")], [2, "Nueva guía", OA("guias.nueva")], [3, "Varias guías desde un patrón", OA("guias.varias")],

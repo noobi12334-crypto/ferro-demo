@@ -220,6 +220,54 @@ incompleto. El programa no inventa el dato.
 **Límites:** la longitud y el tonelaje máximos se revisan solo si el administrador los captura en «Límites de longitud y
 tonelaje» (opción `3.12`), porque cada ferrocarril fija los suyos. Si se dejan vacíos, no se revisan.
 
+## Pizarras operativas (monitores)
+
+En «Pizarras operativas» (opciones `7.12` a `7.14`) hay pizarras guardadas para los monitores de oficina y patio. Las
+bases traen dos: «Operación general» (los 12 paneles) y «Trenes e intercambios».
+
+**Para ponerla en un monitor:**
+1. En la computadora del monitor, entra con un usuario de «Consulta».
+2. Presiona «Abrir en pantalla».
+3. Presiona «Pantalla completa» (o la tecla `F`).
+
+La pizarra cambia de pantalla y se actualiza sola, y pide que el monitor no se apague. La sesión dura 8 horas; al
+terminar, la pizarra lo dice en grande.
+
+**Paneles:**
+- trenes programados, recibidos (24 h) y pendientes (en formación o con la hora estimada vencida);
+- ocupación de patios;
+- actividades del turno;
+- movimientos programados sin confirmar;
+- pendientes de inspección;
+- pendientes de pesaje (con el mismo criterio que Básculas);
+- intercambios pendientes por ferrocarril;
+- alertas operativas (según el puesto de quien abre la pizarra);
+- mensajes EDI;
+- indicadores de cumplimiento.
+
+**Configuración** (botón «Configurar», solo el administrador):
+- paneles;
+- área: una terminal o toda la red;
+- paneles a la vez (1, 2, 3, 4 o 6);
+- segundos por pantalla;
+- tamaño de texto;
+- resolución: ajustar a la pantalla, 1920 × 1080 o 3840 × 2160;
+- cada cuánto se actualiza (15 a 3600 s);
+- colores: institucionales con fondo oscuro, fondo claro o alto contraste.
+
+En el monitor, `A−`/`A+`, las flechas y la barra espaciadora (pausa) cambian solo esa pantalla. Los controles se
+esconden solos a los 3 segundos.
+
+**Reglas:**
+- La pizarra solo lee: no cambia datos, no autoriza movimientos ni circulación, y lo dice en el pie.
+- Si un panel tiene más filas de las que caben, muestra «y N más».
+- Si se corta la conexión, los datos anteriores quedan atenuados y arriba sale «SIN CONEXIÓN · datos de las HH:MM».
+- Cuando no hay registros, los indicadores dicen «sin datos»: no se estiman.
+- «Indicadores de cumplimiento» (opción `7.13`) muestra la definición, fórmula, tabla y periodo de cada uno.
+- Los turnos para «Actividades del turno» salen del parámetro `turnos` (por defecto `06:00,14:00,22:00`).
+- Desde esta versión se guarda la hora real en que se recibe o despacha cada tren. Los trenes anteriores no la
+  tienen, y eso se indica.
+
 ## Simulador (modo práctica)
 
 El botón **🎓 Practicar** de la barra de arriba cambia **tu sesión** a una base de práctica que es solo tuya. Mientras

@@ -294,7 +294,7 @@ function tablaInteractiva(vistaId, columnas, filas, botones, buscarEl) {
 
 function botonesFila(f) {
   return vista.fila.filter(([, , cond]) => !cond || Object.entries(cond).every(([k, v]) => f[k] === v))
-    .map(([a, texto]) => h("button", { onclick: () => a === "ver_edi" ? verEdi(f._id) : a === "ver_doc" ? verDocumento(f._id) : abrir(a, { id: f._id }, f._valores || {}) }, texto));
+    .map(([a, texto]) => h("button", { onclick: () => a === "ver_edi" ? verEdi(f._id) : a === "ver_doc" ? verDocumento(f._id) : a === "ver_pizarra" ? window.open(`/pizarra.html?id=${f._id}`, "_blank", "noopener") : abrir(a, { id: f._id }, f._valores || {}) }, texto));
 }
 const consulta = () => new URLSearchParams(Object.entries(filtros).filter(([, v]) => v !== "")).toString();
 

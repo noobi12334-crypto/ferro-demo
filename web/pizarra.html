@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Pizarra operativa · Gestión de carga (prototipo)</title>
+  <link rel="icon" href="icono-192.png">
+  <link rel="stylesheet" href="marca.css">
+  <link rel="stylesheet" href="pizarra.css">
+</head>
+<body class="oscuro">
+  <div id="lienzo" class="lienzo">
+    <header class="pz-cabeza">
+      <div class="pz-titulo"><b id="pz-nombre">Pizarra operativa</b><span id="pz-area"></span></div>
+      <span id="pz-practica" class="pz-practica" hidden>PRÁCTICA · datos ficticios</span>
+      <div id="pz-paginas" class="pz-paginas" aria-label="Pantalla actual"></div>
+      <div class="pz-estado"><span id="pz-conexion" role="status"></span><time id="pz-reloj"></time></div>
+    </header>
+    <div id="pz-barra" class="pz-barra"><i></i></div>
+    <main id="pz-paneles" class="pz-paneles" aria-live="polite"></main>
+    <footer class="pz-pie">
+      <span>Prototipo con datos ficticios · no es un sistema oficial · solo informa: no autoriza movimientos ni circulación</span>
+      <span id="pz-ferro"></span>
+    </footer>
+  </div>
+  <nav id="pz-controles" class="pz-controles" aria-label="Controles de la pizarra">
+    <button type="button" id="pz-anterior" title="Pantalla anterior (←)">◀</button>
+    <button type="button" id="pz-pausa" title="Pausar o seguir la rotación (espacio)">⏸</button>
+    <button type="button" id="pz-siguiente" title="Pantalla siguiente (→)">▶</button>
+    <button type="button" id="pz-menos" title="Texto más pequeño (−)">A−</button>
+    <button type="button" id="pz-mas" title="Texto más grande (+)">A+</button>
+    <button type="button" id="pz-completa" title="Pantalla completa (F)">⛶ Pantalla completa</button>
+    <a href="/" class="pz-salir">Salir</a>
+  </nav>
+  <script src="pizarra.js"></script>
+</body>
+</html>

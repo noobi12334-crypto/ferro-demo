@@ -94,7 +94,7 @@ El sistema registra 57 pantallas y 133 operaciones. Por área:
 | 13 | Servicio al cliente | Falta |
 | 14 | Comercial | Hecho (guías, tarifas, pedidos) |
 | 15 | Finanzas | Parcial (demoras y cargos; sin facturación fiscal, que queda fuera de alcance) |
-| 16 | Pizarras operativas | Falta |
+| 16 | Pizarras operativas | Hecho: 12 paneles, rotación, 1080p/4K, texto, actualización, área y colores |
 | 17 | Seguridad operativa | Parcial (peligrosos, retenciones, inspección) |
 | 18 | Autocapacitación | Parcial (simulador con 11 ejercicios que se revisan solos; faltan cursos, exámenes, grupos y QR) |
 | 19 | Inteligencia artificial | Parcial (asistente; falta RAG) |
@@ -167,7 +167,7 @@ Pendiente del MVP:
 - Documentación con folios y plantillas imprimibles, con la leyenda «sin validez oficial» (**hecho**).
 - Editor EDI de tres paneles y estados de procesamiento (**hecho**).
 - Locomotoras como equipo, y peso y longitud del tren (**hecho**).
-- Pizarras a pantalla completa con rotación.
+- Pizarras a pantalla completa con rotación (**hecho**).
 - Autocapacitación con banco de preguntas y QR.
 - Simulador con base separada (copia de demostración, nunca la base real) (**hecho**).
 - Preferencias por usuario guardadas en la base.
@@ -187,7 +187,7 @@ Las duraciones son en semanas de una persona desarrolladora, con revisión de la
 | D | Lectura de 404, 322 y 214 | 3 | C y guías de socios | Validadores | Pasa archivos de ejemplo de cada socio |
 | E | Locomotoras, peso y longitud del tren — **hecho** | 2 | A | Tren con locomotoras | El consist calcula toneladas y metros |
 | F | Tablero con filtros y frescura | 2 | A | Centro de control | Cada indicador abre su detalle y muestra la hora del dato |
-| G | Pizarras operativas | 2 | F | Pizarras 1080p y 4K | Rotación y legibles a 4 m |
+| G | Pizarras operativas — **hecho** (falta prueba física a 4 m) | 2 | F | Pizarras 1080p y 4K | Rotación y legibles a 4 m |
 | H ★ | Simulador con base separada — **hecho** | 3 | B, C, E | Modo entrenamiento | Imposible escribir en la base real desde el simulador |
 | I | Autocapacitación (cursos, exámenes, QR) | 4 | H | Módulo Capacitación | Resultados por persona y por grupo |
 | J | FerroIA con documentos (RAG y citas) | 4 | Crédito y documentos autorizados | Base de conocimiento | Cada respuesta cita documento y página, o dice «no sé» |

@@ -7,14 +7,15 @@ from urllib.parse import parse_qs, unquote, urlsplit
 
 from . import VERSION, db, nucleo
 from . import patio, comercial, intermodal, edi, reglas, catalogos, utilerias, seguridad, reportes, personal   # registran vistas y acciones
-from . import asistente, alertas, respaldos, red, historial, toneladas, inspeccion, basculas, documentos, simulacion, locomotoras
+from . import asistente, alertas, respaldos, red, historial, toneladas, inspeccion, basculas, documentos, simulacion, locomotoras, pizarras
 from . import ia                    # después de los módulos: lee sus vistas y acciones
 from . import sesiones as ses, certificado
 from .nucleo import ReglaError, ACCIONES, VISTAS, FUENTES, MODULOS, puede, exigir
 
 WEB = Path(__file__).resolve().parent.parent / "web"
 ESTATICOS = {"/": ("index.html", "text/html"), "/index.html": ("index.html", "text/html"),
-             "/app.js": ("app.js", "text/javascript"), "/ayuda.js": ("ayuda.js", "text/javascript"), "/opciones.js": ("opciones.js", "text/javascript"), "/arrastre.js": ("arrastre.js", "text/javascript"), "/drawer.js": ("drawer.js", "text/javascript"), "/documentos.js": ("documentos.js", "text/javascript"), "/edi.js": ("edi.js", "text/javascript"), "/simulacion.js": ("simulacion.js", "text/javascript"), "/seguridad.js": ("seguridad.js", "text/javascript"), "/estilos.css": ("estilos.css", "text/css"),
+             "/app.js": ("app.js", "text/javascript"), "/ayuda.js": ("ayuda.js", "text/javascript"), "/opciones.js": ("opciones.js", "text/javascript"), "/arrastre.js": ("arrastre.js", "text/javascript"), "/drawer.js": ("drawer.js", "text/javascript"), "/documentos.js": ("documentos.js", "text/javascript"), "/edi.js": ("edi.js", "text/javascript"), "/simulacion.js": ("simulacion.js", "text/javascript"), "/seguridad.js": ("seguridad.js", "text/javascript"),
+             "/pizarra.html": ("pizarra.html", "text/html"), "/pizarra.js": ("pizarra.js", "text/javascript"), "/pizarra.css": ("pizarra.css", "text/css"), "/estilos.css": ("estilos.css", "text/css"),
              "/marca.css": ("marca.css", "text/css"), "/logo.png": ("logo.png", "image/png"),
              "/manifest.json": ("manifest.json", "application/manifest+json"),
              "/icono-192.png": ("icono-192.png", "image/png"), "/icono-512.png": ("icono-512.png", "image/png")}
@@ -97,7 +98,7 @@ class Aplicacion:
         mods = []
         for mid, titulo in MODULOS:
             vistas = [{"id": k, "titulo": v["titulo"], "filtros": [_campo(con, c) for c in v["filtros"]], "nota": v["nota"],
-                       "fila": [f for f in v["fila"] if f[0] in ("ver_edi", "ver_doc") or puede(u, ACCIONES[f[0]]["permiso"])]}
+                       "fila": [f for f in v["fila"] if f[0] in ("ver_edi", "ver_doc", "ver_pizarra") or puede(u, ACCIONES[f[0]]["permiso"])]}
                       for k, v in VISTAS.items() if v["modulo"] == mid and puede(u, v["permiso"])]
             accs = [{"id": k, "titulo": a["titulo"], "vista": k.split(".", 1)[1]} for k, a in ACCIONES.items()
                     if a["modulo"] == mid and not a["oculta"] and puede(u, a["permiso"])]
@@ -274,6 +275,14 @@ class Aplicacion:
         exigir(u, "edi")
         return edi.detalle(con, int(pet["param"]))
 
+    def pizarra(self, con, u, b, pet):
+        exigir(u, "ver")
+        try:
+            ident = int(pet["param"])
+        except ValueError:
+            raise ReglaError("Esa pizarra no existe.", 404)
+        return pizarras.leer(con, pizarras.una_pizarra(con, ident), u)
+
     def edi_comparar(self, con, u, b, pet):
         exigir(u, "edi")
         try:
@@ -292,7 +301,8 @@ class Aplicacion:
         for m, prefijo, fn in (("GET", "/api/formulario/", self.formulario), ("GET", "/api/vista/", self.ver),
                                ("POST", "/api/accion/", self.hacer), ("GET", "/api/edi/", self.mensaje),
                                ("GET", "/api/foto/", self.foto), ("GET", "/api/carro/", self.carro),
-                               ("GET", "/api/tren/", self.tren), ("GET", "/api/documento/", self.documento)):
+                               ("GET", "/api/tren/", self.tren), ("GET", "/api/documento/", self.documento),
+                               ("GET", "/api/pizarra/", self.pizarra)):
             if metodo == m and ruta.startswith(prefijo) and len(ruta) > len(prefijo):
                 return fn, False, ruta[len(prefijo):]
         return None

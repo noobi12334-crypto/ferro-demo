@@ -159,6 +159,10 @@ CREATE TABLE IF NOT EXISTS pesaje(id INTEGER PRIMARY KEY, folio TEXT NOT NULL UN
   limite_kg INTEGER, sobrepeso_kg INTEGER NOT NULL DEFAULT 0, guia_numero TEXT, peso_documentado_kg INTEGER, diferencia_kg INTEGER,
   resultado TEXT NOT NULL, valido INTEGER NOT NULL, observaciones TEXT, segundo INTEGER NOT NULL DEFAULT 0, via_id INTEGER REFERENCES via(id),
   nota TEXT, creado_por TEXT NOT NULL, creado_en TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS pizarra(id INTEGER PRIMARY KEY, nombre TEXT NOT NULL, estacion_id INTEGER REFERENCES estacion(id),
+  paneles TEXT NOT NULL, por_pantalla INTEGER NOT NULL DEFAULT 4, rotacion_seg INTEGER NOT NULL DEFAULT 20, texto TEXT NOT NULL DEFAULT 'grande',
+  resolucion TEXT NOT NULL DEFAULT 'auto', actualizar_seg INTEGER NOT NULL DEFAULT 60, tema TEXT NOT NULL DEFAULT 'institucional',
+  activa INTEGER NOT NULL DEFAULT 1, creada_por TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS sesion(huella TEXT PRIMARY KEY, usuario TEXT NOT NULL, creada REAL NOT NULL, expira REAL NOT NULL,
   practica INTEGER NOT NULL DEFAULT 0, remoto INTEGER NOT NULL DEFAULT 0, ultimo_uso REAL);
 CREATE INDEX IF NOT EXISTS sesion_usuario ON sesion(usuario);
@@ -185,6 +189,7 @@ COLUMNAS_RED = {
     "mensaje_edi": [("operativo", "TEXT"), ("autorizado_por", "TEXT"), ("autorizado_en", "TEXT"), ("enviado_por", "TEXT"),
                     ("enviado_en", "TEXT"), ("canal", "TEXT"), ("conciliado_por", "TEXT"), ("conciliado_en", "TEXT"),
                     ("conciliacion_nota", "TEXT"), ("deriva_de", "INTEGER REFERENCES mensaje_edi(id)"), ("motivo", "TEXT")],
+    "tren": [("recibido_en", "TEXT"), ("despachado_en", "TEXT")],
     "usuario": [("mfa_secreto", "TEXT"), ("mfa_pendiente", "TEXT"), ("mfa_ultimo", "INTEGER"), ("mfa_respaldo", "TEXT")],
     "mercancia": [("onu", "TEXT"), ("nombre_envio", "TEXT"), ("clase", "TEXT"), ("riesgo_secundario", "TEXT"),
                   ("grupo_embalaje", "TEXT"), ("gre", "TEXT")],
@@ -211,6 +216,13 @@ def preparar_red(con):
                     con.execute("""UPDATE mercancia SET onu=?, nombre_envio=?, clase=?, riesgo_secundario=?, grupo_embalaje=?, gre=?
                                    WHERE stcc='4900001' AND descripcion='COMBUSTIBLE (DEMO)' AND peligrosa=1""",
                                 (onu, envio, clase, sec, grupo, gre))
+    if not con.execute("SELECT 1 FROM pizarra").fetchone():        # una pizarra general para empezar
+        from .pizarras import PANELES
+        import json as _json
+        con.execute("INSERT INTO pizarra(nombre, paneles, creada_por) VALUES ('Operación general', ?, 'sistema')", (_json.dumps(list(PANELES)),))
+        con.execute("""INSERT INTO pizarra(nombre, paneles, por_pantalla, creada_por)
+                       VALUES ('Trenes e intercambios', ?, 3, 'sistema')""",
+                    (_json.dumps(["trenes_programados", "trenes_pendientes", "trenes_recibidos", "intercambios", "edi", "alertas"]),))
 
 def inicializar(con, clave_demo):
     if con.execute("SELECT 1 FROM sqlite_master WHERE name='usuario'").fetchone():

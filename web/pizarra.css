@@ -1,0 +1,57 @@
+/* Pizarra para monitores: se lee a distancia. Todo se mide con --base (px), que pizarra.js calcula
+   según la resolución elegida y el tamaño de texto. Colores: los de marca.css. */
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: var(--fondo); color: var(--texto);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+body.contraste { --fondo: #000; --panel: #000; --panel-2: #111; --texto: #fff; --suave: #e6e6e6; --borde: #fff;
+  --ok: #7dffb2; --ok-fondo: #002b14; --alerta: #ffd400; --alerta-fondo: #2b2400; --peligro: #ff5c5c; --peligro-fondo: #330000; --menta: #7dffb2; }
+.lienzo { --base: 32px; position: absolute; left: 0; top: 0; display: flex; flex-direction: column; font-size: var(--base);
+  padding: calc(var(--base) * .5); gap: calc(var(--base) * .4); transform-origin: 0 0; }
+.pz-cabeza { display: flex; align-items: center; gap: calc(var(--base) * .8); }
+.pz-titulo { display: flex; flex-direction: column; line-height: 1.1; min-width: 0; }
+.pz-titulo b { font-size: 1.25em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pz-titulo span { color: var(--menta); font-weight: 600; font-size: .8em; }
+.pz-practica { background: #f5b942; color: #3d2a00; font-weight: 800; padding: .15em .6em; border-radius: .3em; font-size: .8em; }
+.pz-paginas { margin-left: auto; display: flex; gap: .35em; }
+.pz-paginas i { width: .55em; height: .55em; border-radius: 50%; background: var(--borde); }
+.pz-paginas i.activa { background: var(--menta); }
+.pz-estado { display: flex; align-items: baseline; gap: .7em; }
+.pz-estado time { font-size: 1.6em; font-weight: 800; font-variant-numeric: tabular-nums; }
+#pz-conexion { color: var(--suave); font-size: .7em; }
+#pz-conexion.mal { color: #fff; background: var(--peligro); padding: .15em .5em; border-radius: .3em; font-weight: 800; font-size: .8em; }
+.pz-barra { height: calc(var(--base) * .12); background: var(--panel-2); border-radius: 1em; overflow: hidden; }
+.pz-barra i { display: block; height: 100%; width: 0; background: var(--menta); }
+.pz-barra i.corre { transition-property: width; transition-timing-function: linear; width: 100%; }
+.pz-paneles { flex: 1; min-height: 0; display: grid; gap: calc(var(--base) * .4); }
+.pz-paneles.viejo .pz-panel { opacity: .55; }
+.pz-panel { background: var(--panel); border: 2px solid var(--borde); border-radius: calc(var(--base) * .35); padding: .45em .6em;
+  display: flex; flex-direction: column; min-height: 0; min-width: 0; overflow: hidden; border-top-width: calc(var(--base) * .22); }
+.pz-panel.aviso { border-top-color: var(--alerta); }
+.pz-panel.alerta { border-top-color: var(--peligro); }
+.pz-panel.ok { border-top-color: var(--ok); }
+.pz-enc { display: flex; align-items: center; gap: .5em; }
+.pz-panel p { margin: 0; }
+.pz-panel h2 { flex: 1; min-width: 0; margin: 0; font-size: 1em; text-transform: uppercase; letter-spacing: .04em; color: var(--suave); }
+.pz-num { font-size: 2.2em; line-height: 1; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.pz-detalle { color: var(--suave); font-size: .75em; margin-bottom: .2em !important; }
+.aviso .pz-num { color: var(--alerta); }
+.alerta .pz-num { color: var(--peligro); }
+.pz-nivel { font-size: .65em; font-weight: 800; padding: .1em .45em; border-radius: .3em; white-space: nowrap; }
+.aviso .pz-nivel { background: var(--alerta-fondo); color: var(--alerta); }
+.alerta .pz-nivel { background: var(--peligro-fondo); color: var(--peligro); }
+.pz-tabla { flex: 1; min-height: 0; overflow: hidden; }
+.pz-tabla table { width: 100%; border-collapse: collapse; font-size: .78em; font-variant-numeric: tabular-nums; }
+.pz-tabla th { white-space: nowrap; text-align: left; color: var(--suave); font-weight: 600; font-size: .8em; border-bottom: 2px solid var(--borde); padding: .1em .35em; }
+.pz-tabla td { padding: .18em .35em; border-bottom: 1px solid var(--borde); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 14em; }
+.pz-tabla td.largo { white-space: normal; }
+.pz-vacio { color: var(--suave); font-size: .85em; margin: .3em 0; }
+.pz-mas { color: var(--menta); font-weight: 700; font-size: .7em; margin-top: .2em; }
+.pz-nota { color: var(--suave); font-size: .55em; margin-top: .25em; }
+.pz-pie { display: flex; justify-content: space-between; color: var(--suave); font-size: .5em; gap: 1em; }
+.pz-aviso-grande { margin: auto; text-align: center; font-size: 1.3em; max-width: 30em; }
+.pz-aviso-grande a { color: var(--menta); }
+.pz-controles { position: fixed; right: 12px; bottom: 12px; display: flex; gap: 6px; transition: opacity .4s; z-index: 5; }
+.pz-controles.oculto { opacity: 0; pointer-events: none; }
+.pz-controles button, .pz-controles a { font: 600 15px system-ui, sans-serif; padding: 8px 12px; border-radius: 8px; border: 1px solid var(--borde);
+  background: var(--panel-2); color: var(--texto); cursor: pointer; text-decoration: none; }
+body.ocultar-cursor { cursor: none; }

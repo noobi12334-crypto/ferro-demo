@@ -507,7 +507,7 @@ def despachar(con, u, d):
         actualizar(con, "carro", c["id"], {"en_linea": 0, "via_id": None, "posicion": None})
         con.execute("UPDATE guia SET estado='entregada' WHERE inicial=? AND numero_carro=? AND estado IN ('activa','emitida')",
                     (c["inicial"], c["numero"]))
-    actualizar(con, "tren", t["id"], {"estado": "despachado"})
+    actualizar(con, "tren", t["id"], {"estado": "despachado", "despachado_en": ahora()})
     from .locomotoras import al_cerrar_tren
     al_cerrar_tren(con, t)
 
@@ -548,7 +548,7 @@ def recibir_tren(con, u, d):
         elif x["cargado"]:
             retener(con, "sin_guia", c["id"], motivo="Recibido cargado y sin guía")
         hechos += reglas.aplicar(con, u, "intercambio", c["id"])
-    actualizar(con, "tren", t["id"], {"estado": "recibido"})
+    actualizar(con, "tren", t["id"], {"estado": "recibido", "recibido_en": ahora()})
     from .locomotoras import al_cerrar_tren
     al_cerrar_tren(con, t, via["estacion_id"])
     return {"mensaje": f"Carros recibidos en {via['codigo']}: {total}." + (" Reglas: " + "; ".join(hechos) if hechos else "")}

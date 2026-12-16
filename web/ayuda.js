@@ -10,6 +10,7 @@ const guardado = {
 
 /* ---------- dibujos del menú (líneas sobre una cuadrícula de 24) ---------- */
 const DIBUJOS = {
+  pizarra: "M3 4h18v12H3zM8 20h8M12 16v4M7 8h4M7 12h6M15 8h2v4h-2z",
   simulacion: "M2 9l10-5 10 5-10 5zM6 11v5c3 2 9 2 12 0v-5M22 9v6",
   documentos: "M6 3h9l4 4v14H6zM15 3v4h4M9 11h7M9 15h7M9 19h4",
   basculas: "M12 3v4M5 7h14M7 7l-3 7h6zM17 7l-3 7h6zM9 21h6M12 7v14",
@@ -39,12 +40,12 @@ const dibujo = nombre => h("svg", { viewBox: "0 0 24 24", class: "dibujo", "aria
   h("path", { d: DIBUJOS[nombre] || DIBUJOS.inicio }));
 
 const SUBTITULOS = {
-  inicio: "Tablero del turno", red: "Terminales de un vistazo", patio: "Esquema visual y carros", trenes: "Llegadas, armado y salidas", basculas: "Pesajes y tickets", simulacion: "Practicar sin riesgo", documentos: "Folios, formatos y firmas", personal: "Tripulaciones y descansos", guias: "Documentos de la carga",
+  inicio: "Tablero del turno", red: "Terminales de un vistazo", patio: "Esquema visual y carros", trenes: "Llegadas, armado y salidas", basculas: "Pesajes y tickets", simulacion: "Practicar sin riesgo", pizarra: "Monitores de la oficina", documentos: "Folios, formatos y firmas", personal: "Tripulaciones y descansos", guias: "Documentos de la carga",
   pedidos: "Lo que pide el cliente", retenciones: "Carros detenidos", intermodal: "Contenedores y remolques", reportes: "Informes",
   edi: "Mensajes con otros trenes", automatizacion: "Reglas automáticas", cobros: "Cobros a clientes", tarifas: "Precios",
   catalogos: "Listas base", utilerias: "Arreglar errores", seguridad: "Usuarios y registro",
 };
-const GRUPOS = [["", ["inicio"]], ["Día a día", ["red", "patio", "trenes", "basculas", "documentos", "personal", "guias", "pedidos", "retenciones", "intermodal", "reportes"]],
+const GRUPOS = [["", ["inicio"]], ["Día a día", ["red", "patio", "trenes", "basculas", "documentos", "personal", "guias", "pedidos", "retenciones", "intermodal", "reportes", "pizarra"]],
   ["Oficina y administración", ["edi", "automatizacion", "cobros", "tarifas", "catalogos", "utilerias", "seguridad"]],
   ["Aprender", ["simulacion"]]];
 

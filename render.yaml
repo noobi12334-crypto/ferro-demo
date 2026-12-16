@@ -1,0 +1,23 @@
+# Despliegue en Render (https://render.com): Blueprint de un servicio web con disco permanente para la base.
+# El disco requiere un plan de pago (Starter o superior). La clave del admin se pide al crear el servicio.
+services:
+  - type: web
+    name: ferrogestion
+    runtime: python
+    plan: starter
+    buildCommand: python3 -c "import app.main"     # solo biblioteca estándar: no hay paquetes que instalar
+    startCommand: python3 publicar.py
+    healthCheckPath: /salud
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.7
+      - key: FERRO_DB
+        value: /var/data/ferro.db
+      - key: FERRO_MARCA
+        value: neutral
+      - key: FERRO_CLAVE_ADMIN
+        sync: false            # Render la pide al crear el servicio; no se guarda en el repositorio
+    disk:
+      name: datos
+      mountPath: /var/data
+      sizeGB: 1

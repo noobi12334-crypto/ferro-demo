@@ -21,6 +21,23 @@ ESTATICOS = {"/": ("index.html", "text/html"), "/index.html": ("index.html", "te
              "/icono-192.png": ("icono-192.png", "image/png"), "/icono-512.png": ("icono-512.png", "image/png")}
 MAXIMO = 1_500_000
 
+# Versión pública (FERRO_MARCA=neutral): sin el nombre, el logo ni los colores de Tren Maya, para que nadie la tome
+# por un sistema oficial. Las terminales de Tren Maya siguen como datos de ejemplo.
+NEUTRAL = {
+    "index.html": [("<title>Tren Maya · Gestión de carga (prototipo)</title>", "<title>FerroGestión · Gestión de carga (prototipo)</title>"),
+                   ("<h1>Tren Maya · Gestión de carga</h1>", "<h1>FerroGestión · Gestión de carga</h1>"),
+                   ('alt="">Tren Maya<small', 'alt="">FerroGestión<small'),
+                   ("No es un sistema oficial de Tren Maya.",
+                    "No es un sistema oficial ni está afiliado a Tren Maya ni a ningún ferrocarril."),
+                   ("<li>En la demostración, la contraseña inicial aparece en la ventana de Terminal.</li>",
+                    "<li>Pide tu usuario y contraseña a quien administra este sitio.</li>")],
+    "manifest.json": [("Tren Maya · Gestión de carga (prototipo)", "FerroGestión · Gestión de carga (prototipo)"),
+                      ("Tren Maya carga", "FerroGestión")],
+}
+
+def marca_neutral():
+    return os.environ.get("FERRO_MARCA", "").lower() == "neutral"
+
 class Respuesta:
     def __init__(self, cuerpo, estado=200, tipo="application/json; charset=utf-8", cabeceras=()):
         if not isinstance(cuerpo, (bytes, str)):
@@ -35,14 +52,25 @@ def _campo(con, c):
     return {**c, "opciones": [list(o) for o in op] if op is not None else None}
 
 class Aplicacion:
-    def __init__(self, ruta_db=None, clave_demo=None):
+    def __init__(self, ruta_db=None, clave_demo=None, clave_admin=None):
+        """Con «clave_admin» (versión pública) los usuarios demo nacen con contraseñas al azar que nadie conoce, salvo
+        admin, que usa esa clave; nada se imprime. Solo cuenta al crear la base: después se cambia desde la web."""
         self.ruta_db, self.intentos, self.https = ruta_db, {}, False
         self.conversaciones = {}         # token de sesión -> mensajes con la IA (se pierden al cerrar el programa)
-        clave = clave_demo or os.environ.get("FERRO_CLAVE_DEMO") or secrets.token_urlsafe(9)
+        clave = (secrets.token_urlsafe(18) if clave_admin else None) or clave_demo or os.environ.get("FERRO_CLAVE_DEMO") or secrets.token_urlsafe(9)
         self.clave_inicial = clave
         con = db.conectar(ruta_db)
         if db.inicializar(con, clave):
-            print(f"\nUsuarios demo: {', '.join(n for n, _ in db.USUARIOS_DEMO)}\nContraseña inicial: {clave}\n")
+            if clave_admin:
+                sal = secrets.token_bytes(16)
+                with nucleo.transaccion(con):
+                    con.execute("UPDATE usuario SET sal=?, hash=? WHERE nombre='admin'", (sal, db.hash_clave(clave_admin, sal)))
+                    if marca_neutral():
+                        con.execute("UPDATE ferrocarril SET nombre='Ferrocarril de demostración (prototipo)' WHERE scac='FDEM'")
+                print("Base nueva con datos ficticios. Entra como «admin» con la clave de FERRO_CLAVE_ADMIN; "
+                      "a los demás usuarios ponles contraseña en Seguridad.", flush=True)
+            else:
+                print(f"\nUsuarios demo: {', '.join(n for n, _ in db.USUARIOS_DEMO)}\nContraseña inicial: {clave}\n")
         con.close()
         self.sesiones = ses.Sesiones(ruta_db)      # en la base: sobreviven a un reinicio del programa
         self.sesiones.limpiar()
@@ -346,6 +374,16 @@ class Aplicacion:
                 return Respuesta({"error": "No existe."}, 404)
             if not tipo.startswith("image/"):
                 tipo += "; charset=utf-8"
+            if marca_neutral():
+                if archivo == "logo.png":
+                    return Respuesta({"error": "No existe."}, 404)
+                if archivo == "marca.css":
+                    return Respuesta("/* versión pública: sin colores de marca */", tipo=tipo)
+                if archivo in NEUTRAL:
+                    texto = (WEB / archivo).read_text(encoding="utf-8")
+                    for viejo, nuevo in NEUTRAL[archivo]:
+                        texto = texto.replace(viejo, nuevo)
+                    return Respuesta(texto, tipo=tipo)
             return Respuesta((WEB / archivo).read_bytes(), tipo=tipo)
         destino = self.resolver(metodo, ruta)
         if not destino:
@@ -427,11 +465,15 @@ def respaldar_periodicamente(base, cada_segundos=3600):
     hilo.start()
     return hilo
 
-def crear_servidor(ruta_db=None, clave_demo=None, puerto=8000, red=False, respaldo_automatico=True, https=None):
+def crear_servidor(ruta_db=None, clave_demo=None, puerto=8000, red=False, respaldo_automatico=True, https=None,
+                   publico=None, clave_admin=None):
     """Por defecto solo escucha en este equipo. Con red=True admite teléfonos de la misma red local.
-    https=(certificado, llave) cifra la conexión (ver certificado.py)."""
-    app = Aplicacion(ruta_db, clave_demo)
-    app.https = bool(https)
+    https=(certificado, llave) cifra la conexión (ver certificado.py).
+    publico=[nombres] es la versión en internet detrás de un proxy que pone el HTTPS (Render, por ejemplo): solo
+    acepta esos nombres de sitio, toda conexión cuenta como remota y la galleta va con «Secure»."""
+    app = Aplicacion(ruta_db, clave_demo, clave_admin)
+    app.https = bool(https or publico)
+    publico = {n.strip().lower() for n in publico or [] if n.strip()}
     if respaldo_automatico:
         respaldar_periodicamente(Path(ruta_db or os.environ.get("FERRO_DB", "ferro2.db")).resolve())
 
@@ -440,6 +482,8 @@ def crear_servidor(ruta_db=None, clave_demo=None, puerto=8000, red=False, respal
 
         def _enviar(self, r):
             self.send_response(r.estado)
+            if publico:
+                self.send_header("Strict-Transport-Security", "max-age=31536000")
             for k, v in [("Content-Type", r.tipo), ("Content-Length", str(len(r.cuerpo))), ("Cache-Control", "no-store"),
                          ("Content-Security-Policy", "default-src 'self'; img-src 'self' blob:; frame-ancestors 'none'"),
                          ("X-Content-Type-Options", "nosniff"), ("Referrer-Policy", "no-referrer"),
@@ -449,6 +493,8 @@ def crear_servidor(ruta_db=None, clave_demo=None, puerto=8000, red=False, respal
             self.wfile.write(r.cuerpo)
 
         def _atender(self, metodo):
+            if publico:
+                return self._atender_publico(metodo)
             puerto_real = self.server.server_address[1]
             cliente = self.client_address[0]
             anfitrion, _, p = (self.headers.get("Host") or "").rpartition(":")
@@ -459,6 +505,21 @@ def crear_servidor(ruta_db=None, clave_demo=None, puerto=8000, red=False, respal
             try:
                 r = app.atender(metodo, self.path, self.headers, self.rfile.read,
                                 remoto=not ipaddress.ip_address(cliente).is_loopback)
+            except Exception:
+                logging.getLogger("ferro").exception("Error interno")
+                r = Respuesta({"error": "Error interno; quedó registrado en la consola."}, 500)
+            self._enviar(r)
+
+        def _atender_publico(self, metodo):
+            if metodo == "GET" and self.path == "/salud":      # revisión interna del proveedor; no muestra datos
+                return self._enviar(Respuesta({"ok": True}))
+            anfitrion = (self.headers.get("Host") or "").split(":")[0].lower()
+            if anfitrion not in publico:
+                return self._enviar(Respuesta({"error": "Dirección no permitida."}, 403))
+            if (self.headers.get("X-Forwarded-Proto") or "https") != "https":
+                return self._enviar(Respuesta({"error": "Usa la dirección con https://."}, 403))
+            try:
+                r = app.atender(metodo, self.path, self.headers, self.rfile.read, remoto=True)
             except Exception:
                 logging.getLogger("ferro").exception("Error interno")
                 r = Respuesta({"error": "Error interno; quedó registrado en la consola."}, 500)
@@ -482,7 +543,7 @@ def crear_servidor(ruta_db=None, clave_demo=None, puerto=8000, red=False, respal
                 return                  # p. ej. alguien abrió http:// en el puerto cifrado: no ensucia la consola
             super().handle_error(peticion, cliente)
 
-    servidor = Servidor(("0.0.0.0" if red else "127.0.0.1", puerto), Manejador)
+    servidor = Servidor(("0.0.0.0" if red or publico else "127.0.0.1", puerto), Manejador)
     if https:
         # el saludo TLS se hace en el hilo de cada conexión, no en el que acepta: un cliente lento no detiene a los demás
         servidor.socket = certificado.contexto(*https).wrap_socket(servidor.socket, server_side=True, do_handshake_on_connect=False)

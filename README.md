@@ -222,6 +222,25 @@ Progreso, Cancún, Palenque y Chetumal, y carros ficticios en Poxilá. Las clave
 ficticias. Una base de una versión anterior se actualiza sola al abrir el programa, sin perder lo capturado, y
 conserva sus estaciones; ahí la red se agrega con el botón.
 
+## Publicarlo en internet (Render)
+
+`publicar.py` arranca la versión para internet y `render.yaml` describe el servicio en Render:
+
+1. Sube el código a un repositorio de GitHub (la base `*.db`, los respaldos y los certificados no se suben).
+2. En Render: **New → Blueprint**, elige el repositorio y, cuando lo pida, escribe `FERRO_CLAVE_ADMIN` (mínimo 12
+   caracteres; es la contraseña de «admin»). Guárdala en tu gestor de contraseñas: no se imprime en ningún lado.
+3. Render crea el sitio en `https://<nombre>.onrender.com` con un disco de 1 GB para la base (plan Starter, de pago).
+
+Cómo se comporta la versión pública:
+- Empieza con una base **nueva con datos ficticios**; tu `ferro2.db` se queda en tu equipo.
+- Solo «admin» puede entrar al principio. Los demás usuarios demo tienen contraseñas al azar: ponles una en
+  Seguridad → «Restablecer contraseña» antes de compartir el sitio.
+- Lleva marca neutral (`FERRO_MARCA=neutral`): «FerroGestión», sin el logo ni los colores de Tren Maya, con el aviso
+  de que no es un sistema oficial. Las terminales de Tren Maya siguen como datos de ejemplo.
+- Render pone el HTTPS; el programa solo acepta su propio nombre de sitio, manda la galleta con `Secure` y la
+  cabecera HSTS. La IA queda apagada si no defines `FERRO_ANTHROPIC_KEY` en el servicio.
+- Con datos reales hace falta autorización del área de informática y revisar la seguridad antes de abrirlo.
+
 ## Colores y logo
 
 - **Colores:** están todos en `web/marca.css` (modo claro y modo oscuro). Hoy tienen valores provisionales; para
